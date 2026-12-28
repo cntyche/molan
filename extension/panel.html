@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>静航 · Edge Quiet</title>
+  <link rel="stylesheet" href="panel.css">
+  <script src="panel.js" defer></script>
+</head>
+<body>
+  <header>
+    <img src="icon48.png" width="32" height="32" alt="">
+    <h1>静航</h1><span class="wordmark">EDGE QUIET</span>
+    <span id="status" role="status">未开启</span>
+  </header>
+  <main>
+    <section class="hero">
+      <svg class="route" viewBox="0 0 350 130" fill="none" aria-hidden="true">
+        <circle cx="302" cy="27" r="75" stroke="#7fe3ce" opacity=".13"/>
+        <circle cx="302" cy="27" r="52" stroke="#7fe3ce" opacity=".19"/>
+        <circle cx="302" cy="27" r="30" fill="#7fe3ce" opacity=".08"/>
+        <path d="M156 98C205 46 253 104 269 71C283 42 235 50 250 68C263 85 302 56 294 38" stroke="#8eeedb" stroke-width="1.5" stroke-dasharray="3 5" stroke-linecap="round"/>
+        <path d="M282 24L319 10L304 47L299 30L282 24Z" fill="#96f1de"/>
+        <path d="M299 30L319 10L291 27Z" fill="#259787"/>
+        <path d="M205 26h8m-4-4v8M321 74h6m-3-3v6" stroke="#bcf8ec" stroke-linecap="round"/>
+      </svg>
+      <h2 id="title">后台已关闭</h2>
+      <p id="summary">独立运行，不占用鼠标和键盘</p>
+      <button id="toggle" disabled><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M10 2v7M5 5a7 7 0 1 0 10 0"/></svg><span>开启后台</span></button>
+    </section>
+    <p id="message" role="alert" hidden></p>
+    <section id="guide">
+      <h3>首次使用</h3>
+      <ol>
+        <li>双击安装包中的 <code>install.cmd</code>。</li>
+        <li>开启后台，复制配置到你的 Agent。</li>
+      </ol>
+    </section>
+    <section id="tasks" hidden>
+      <h3>后台会话 <small>空闲 15 分钟后结束</small></h3>
+      <div id="sessions"></div>
+      <figure id="preview" hidden>
+        <figcaption><span id="caption"></span><button id="refresh">刷新</button><button id="hide">收起</button></figcaption>
+        <img id="shot" alt="独立 Edge 中的页面截图">
+      </figure>
+    </section>
+    <section id="setup" hidden>
+      <h3>接入 Agent</h3>
+      <div class="line">
+        <select id="client" aria-label="客户端"></select>
+        <button id="copy">复制配置</button>
+      </div>
+      <textarea id="config" readonly spellcheck="false" aria-label="本机接入配置"></textarea>
+    </section>
+  </main>
+  <footer id="note">开启后，同一 Windows 账号下的本地程序可调用独立 Edge。不会共享日常浏览器的登录状态。</footer>
+</body>
+</html>
