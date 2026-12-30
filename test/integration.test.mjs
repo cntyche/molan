@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { createServer } from 'node:http';
 import { execFile } from 'node:child_process';
 import { once } from 'node:events';
+import { mkdtemp } from 'node:fs/promises';
 import { promisify } from 'node:util';
 import { randomUUID } from 'node:crypto';
 import { chromium } from 'playwright-core';
@@ -14,13 +15,50 @@ import { origin, root } from '../common.mjs';
 import { bridge } from './bridge.mjs';
 
 const installed = process.argv.includes('--installed');
-const env = installed ? {} : { EDGE_QUIET_TEST_ID: '.' + randomUUID() };
+const env = { EDGE_QUIET_TEST_ID: '.' + randomUUID() };
 const exec = promisify(execFile);
 async function cli(...args) {
   const { stdout } = await exec(process.execPath, [join(root, 'cli.mjs'), ...args], {
     env: { ...process.env, ...env }, windowsHide: true
   });
   return JSON.parse(stdout);
+}
+
+async function withToolbarPopup(context, worker, page, check) {
+  await page.bringToFront();
+  const cdp = await context.newCDPSession(page);
+  const { targetInfos: before } = await cdp.send('Target.getTargets');
+  await worker.evaluate(() => chrome.action.openPopup());
+  const { targetInfos } = await cdp.send('Target.getTargets');
+  const popup = targetInfos.find(target => target.url === origin + 'panel.html' && !before.some(old => old.targetId === target.targetId));
+  assert.ok(popup, 'Edge did not open the toolbar popup');
+  try {
+    const { sessionId } = await cdp.send('Target.attachToTarget', { targetId: popup.targetId, flatten: false });
+    await check(async expression => {
+      const reply = once(cdp, 'Target.receivedMessageFromTarget', { signal: AbortSignal.timeout(5000) });
+      await cdp.send('Target.sendMessageToTarget', {
+        sessionId,
+        message: JSON.stringify({ id: 1, method: 'Runtime.evaluate', params: { expression, awaitPromise: true, returnByValue: true } })
+      });
+      const [event] = await reply;
+      const { result, error } = JSON.parse(event.message);
+      assert.equal(error?.message ?? result?.exceptionDetails?.text, undefined);
+      return result.result.value;
+    });
+  } finally {
+    await cdp.send('Target.closeTarget', { targetId: popup.targetId }).catch(() => {});
+    await cdp.detach();
+  }
+}
+
+async function extensionIsDebugging(worker, url) {
+  return worker.evaluate(async url => {
+    const { tabId } = (await chrome.debugger.getTargets()).find(target => target.url === url);
+    try {
+      await chrome.debugger.sendCommand({ tabId }, 'Page.getFrameTree');
+      return true;
+    } catch { return false; }
+  }, url);
 }
 
 test('Edge extension and MCP/CLI operate isolated pages and explicitly shared tabs', { timeout: 90000 }, async t => {
@@ -42,9 +80,10 @@ test('Edge extension and MCP/CLI operate isolated pages and explicitly shared ta
   t.after(() => site.close());
   const url = `http://127.0.0.1:${site.address().port}/`;
   const dir = join(root, 'extension');
-  const profile = join(tmpdir(), 'opencode', 'edge-quiet-ui-test');
+  const profile = await mkdtemp(join(tmpdir(), 'opencode', 'edge-quiet-ui-test-'));
   const edge = await chromium.launchPersistentContext(profile, {
     channel: 'msedge', headless: true, chromiumSandbox: true, viewport: { width: 384, height: 590 },
+    env: { ...process.env, ...env },
     args: [`--disable-extensions-except=${dir}`, `--load-extension=${dir}`]
   });
   t.after(() => edge.close());
@@ -121,15 +160,41 @@ test('Edge extension and MCP/CLI operate isolated pages and explicitly shared ta
     document.querySelector('#out').textContent = sessionStorage.getItem('live');
   });
   assert.equal((await raw('attach')).isError, true);
+  await worker.evaluate(() => {
+    const attach = chrome.debugger.attach.bind(chrome.debugger);
+    self.attachCount = 0;
+    chrome.debugger.attach = (...args) => { self.attachCount++; return attach(...args); };
+  });
   async function offerExistingTab() {
     await existing.bringToFront();
     // The test panel is an ordinary extension page, not the browser action popup.
     await panel.locator('#share').evaluate(button => button.click());
-    await panel.locator('#cancel-share:visible, #message:visible').first().waitFor();
-    assert.equal(await panel.locator('#cancel-share').isVisible(), true, await panel.locator('#message').textContent());
+    await panel.locator('#cancel-share:visible, #share-error:visible').first().waitFor();
+    assert.equal(await panel.locator('#cancel-share').isVisible(), true, await panel.locator('#share-error').textContent());
   }
-  await offerExistingTab();
+  await withToolbarPopup(edge, worker, existing, async evaluate => {
+    // Wait for the native popup's panel port as the browser loads it asynchronously.
+    await evaluate(`new Promise(resolve => {
+      const timer = setInterval(() => {
+        if (!document.querySelector('#sharing')?.hidden && document.querySelector('#share')?.onclick) {
+          clearInterval(timer);
+          document.querySelector('#share').click();
+          resolve();
+        }
+      }, 20);
+    })`);
+    await panel.getByText(/已准备共享/).waitFor();
+    assert.match(await evaluate("document.querySelector('#share-note').textContent"), /已准备共享/);
+    assert.equal(await worker.evaluate(() => self.attachCount), 0);
+  });
+  await panel.reload();
+  await panel.getByText(/已准备共享/).waitFor();
+  // Switching away after offering must not change the tab the Agent receives.
+  const unrelated = await edge.newPage();
+  await unrelated.goto(url + 'unrelated');
+  await unrelated.bringToFront();
   const shared = JSON.parse(await call('attach'));
+  assert.equal(await worker.evaluate(() => self.attachCount), 1);
   const tab = shared.tab;
   assert.equal(shared.url, url);
   assert.equal(shared.shared, true);
@@ -159,6 +224,11 @@ test('Edge extension and MCP/CLI operate isolated pages and explicitly shared ta
   assert.equal(existing.isClosed(), false);
   assert.equal(await existing.locator('#city').inputValue(), '共享后修改');
   await offerExistingTab();
+  await existing.goto(url.replace('127.0.0.1', 'localhost'));
+  assert.equal((await raw('attach')).isError, true);
+  await panel.getByText(/离开授权的网站/).waitFor();
+  await existing.goto(url);
+  await offerExistingTab();
   const navigation = JSON.parse(await call('attach'));
   await call('open', { tab: navigation.tab, url: url + 'shared-second' });
   assert.equal(existing.url(), url + 'shared-second');
@@ -177,12 +247,5 @@ test('Edge extension and MCP/CLI operate isolated pages and explicitly shared ta
   await panel.getByText('未开启', { exact: true }).waitFor();
   assert.equal((await raw('tabs')).isError, true);
   assert.equal(existing.isClosed(), false);
-  const canStillDebug = await worker.evaluate(async url => {
-    const { tabId } = (await chrome.debugger.getTargets()).find(target => target.url === url);
-    try {
-      await chrome.debugger.sendCommand({ tabId }, 'Page.getFrameTree');
-      return true;
-    } catch { return false; }
-  }, url);
-  assert.equal(canStillDebug, false);
+  assert.equal(await extensionIsDebugging(worker, url), false);
 });

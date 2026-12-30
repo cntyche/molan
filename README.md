@@ -18,12 +18,12 @@ Windows 上的 Edge 扩展。Agent 可以在独立的无界面 Edge 里工作，
 
 已连接 MCP 只说明客户端发现了工具。扩展处于关闭状态时，网页操作会返回开启提示。远端云 Agent 需要有本机 MCP 或本机命令执行能力；仅支持远程 HTTP 的客户端不能直接接入。
 
-已装旧版时，在 `edge://extensions/` 重新加载静航，并按 Edge 的提示确认新增的调试权限。随后让客户端重新连接 `edge_quiet`。原目录里的 MCP 配置可以继续使用。
+更新原安装目录后，在 `edge://extensions/` 重新加载静航。首次从 1.0 升级时，按 Edge 的提示确认调试权限，再让客户端重新连接 `edge_quiet`。原目录里的 MCP 配置可以继续使用。
 
 ## 接着操作已打开的标签页
 
-1. 切到已经登录或操作到一半的网页，在 **静航** 面板点击 **共享当前标签页**。Edge 会显示调试提示；每次只授权选中的普通 HTTP/HTTPS 标签页。
-2. 对 Agent 说：**“请用 edge_quiet 接入我刚共享的标签页，接着当前页面操作。”** Agent 调用 `browser_attach` 获得 `tab`，随后用 `browser_snapshot` 查看页面。使用的是同一个标签页，因此登录态、未提交的表单和页内状态都可以继续使用。
+1. 切到已经登录或操作到一半的网页，在 **静航** 面板点击 **共享当前标签页**。面板会显示当前网站和「已准备共享」。关闭面板或切换标签都不会改变已选中的网页。
+2. 对 Agent 说：**“请用 edge_quiet 接入我刚共享的标签页，接着当前页面操作。”** Agent 调用 `browser_attach` 接入时，Edge 会显示调试提示。之后用返回的 `tab` 对同一个页面执行操作，继续使用登录态、未提交的表单和页内状态。
 3. 在面板点 **结束**、在 Edge 调试提示中停止调试，或让 Agent 调用 `browser_close`，都能结束共享并保留原标签页。接入前可以在面板点 **撤回共享**。
 
 共享操作会反映在原页面上。在已授权网站内可以继续导航；离开原网站、关闭标签或停止后台时会解除共享。通过页面打开的新标签需要单独授权。共享模式的快照和元素操作目前针对主文档；可视区域内的画布等内容也可用截图坐标操作。
@@ -88,6 +88,6 @@ HKCU\Software\Microsoft\Edge\NativeMessagingHosts\local.edge_quiet.host
 - 开启失败或显示另一份实例运行中：其他 Edge 配置文件可能已开启静航，先在该面板停止。若要停用，在扩展面板断开后到 `edge://extensions/` 关闭扩展。安装器不注册系统服务、启动项或计划任务。
 - `node setup.mjs --prepare`：只生成本机文件，保留注册表不变。
 - `npm test`：在临时测试配置中使用本地网页，验证隔离页与共享标签、原标签草稿与会话状态、MCP、CLI、预览和停止。测试用消息转发替代 Edge 查找注册表和建立 Native Port 的步骤，不使用日常页面。
-- `npm run test:installed`：安装后可选的真实 Native Messaging 联测。请先停止其他静航实例，并在安装目录运行。它在单独的无界面 Edge 中加载扩展，使用已注册的主机。
+- `npm run test:installed`：在安装目录运行真实 Native Messaging 联测。它在独立 Edge 配置和测试管道中加载扩展，使用已注册的主机。
 
 源码入口：`extension/worker.js` 和 `extension/panel.html` 为扩展；`extension/live-page.js` 操作共享标签；`host.mjs` 管理本机连接；`engine.mjs` 管理会话和隔离页；`actions.mjs` 定义参数；`mcp.mjs`、`cli.mjs` 为 Agent 接口。发行包中的第三方运行依赖附带各自的许可证。

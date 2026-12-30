@@ -1,6 +1,6 @@
 {
   "name": "edge-quiet",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "private": true,
   "type": "module",
   "description": "Edge 静航 · 使用隔离后台页或接入用户授权的 Edge 标签",

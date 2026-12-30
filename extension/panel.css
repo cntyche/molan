@@ -43,5 +43,5 @@ figure { margin-top: 9px; }
 figcaption { gap: 6px; margin-bottom: 6px; }
 #caption { flex: 1; font-size: 12px; }
 #shot { display: block; width: 100%; background: #e3ece9; border-radius: 8px; border: 1px solid #dde7e3; }
-#message { color: #8c412c; background: #fff1e6; border-radius: 9px; padding: 10px; margin-top: 12px; overflow-wrap: anywhere; }
+#message, #share-error { color: #8c412c; background: #fff1e6; border-radius: 9px; padding: 10px; margin-top: 12px; overflow-wrap: anywhere; }
 footer { margin: 16px 0 0; padding: 12px 0 16px; border-top: 1px solid #dce6e3; }

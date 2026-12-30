@@ -8,7 +8,7 @@ export const origin = 'chrome-extension://molhkofgdkafghkdeadhdahecjaebbji/';
 // Separate Windows installations/users without exposing a localhost TCP server.
 const account = Buffer.from(userInfo().homedir.toLowerCase()).toString('base64url');
 export const pipe = `\\\\.\\pipe\\edge-quiet.v1.${account}${process.env.EDGE_QUIET_TEST_ID ?? ''}`;
-export const version = '1.1.0';
+export const version = '1.1.1';
 
 export function configs() {
   const command = process.execPath;
