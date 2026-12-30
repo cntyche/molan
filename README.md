@@ -1,4 +1,4 @@
-# 静航 · Edge Quiet
+# 默览 · molan
 
 Windows 上的 Edge 扩展。Agent 可以在独立的无界面 Edge 里工作，也可以接着操作你选中的现有 Edge 标签页。支持 **MCP stdio** 和 CLI。
 
@@ -8,7 +8,7 @@ Windows 上的 Edge 扩展。Agent 可以在独立的无界面 Edge 里工作，
 
 1. 把压缩包解压到一个固定的本机目录。若已在项目目录中，直接双击 `install.cmd`。使用日常 Windows 账号运行，无需管理员权限。
 2. 打开 `edge://extensions/`，开启 **开发人员模式**，选择 **加载解压缩的扩展**，选中当前目录下的 **`extension`** 文件夹。只需在日常 Edge 的一个配置文件中安装。
-3. 在 Edge 扩展菜单中点 **静航 → 开启后台**。关闭小面板后仍可运行。工具栏的 `ON` 表示已连接，数字表示当前会话数。
+3. 在 Edge 扩展菜单中点 **默览 → 开启后台**。关闭小面板后仍可运行。工具栏的 `ON` 表示已连接，数字表示当前会话数。
 4. 在面板底部的 **接入 Agent** 下选择客户端并复制配置。将相应条目合并到现有配置，保留原有服务器和其他设置。配置使用本机绝对路径，在其他机器或目录上请重新安装并复制。
    - 通用 MCP：`local/mcp.json`，使用 `mcpServers.edge_quiet`。若客户端有图形界面，选择本地 stdio，将 `command` 填入命令框，`args` 中的路径放入单独的参数框。
    - OpenCode V2：`local/opencode.json`，使用 `mcp.servers.edge_quiet`，配置 [MCP 服务](https://opencode.ai/docs/mcp-servers/)。
@@ -18,15 +18,15 @@ Windows 上的 Edge 扩展。Agent 可以在独立的无界面 Edge 里工作，
 
 已连接 MCP 只说明客户端发现了工具。扩展处于关闭状态时，网页操作会返回开启提示。远端云 Agent 需要有本机 MCP 或本机命令执行能力；仅支持远程 HTTP 的客户端不能直接接入。
 
-更新原安装目录后，在 `edge://extensions/` 重新加载静航。首次从 1.0 升级时，按 Edge 的提示确认调试权限，再让客户端重新连接 `edge_quiet`。原目录里的 MCP 配置可以继续使用。
+更新原安装目录后，在 `edge://extensions/` 重新加载默览（原静航），再在面板点击 **开启后台**。如果 Edge 提示调试权限，按提示确认。客户端中的 MCP 配置名仍为 `edge_quiet`，重新连接即可继续使用。
 
 ## 接着操作已打开的标签页
 
-1. 切到已经登录或操作到一半的网页，在 **静航** 面板点击 **共享当前标签页**。面板会显示当前网站和「已准备共享」。关闭面板或切换标签都不会改变已选中的网页。
+1. 切到已经登录或操作到一半的网页，在 **默览** 面板点击 **共享当前标签页**。面板会显示当前网站和「已准备共享」。关闭面板或切换标签都不会改变已选中的网页。
 2. 对 Agent 说：**“请用 edge_quiet 接入我刚共享的标签页，接着当前页面操作。”** Agent 调用 `browser_attach` 接入时，Edge 会显示调试提示。之后用返回的 `tab` 对同一个页面执行操作，继续使用登录态、未提交的表单和页内状态。
 3. 在面板点 **结束**、在 Edge 调试提示中停止调试，或让 Agent 调用 `browser_close`，都能结束共享并保留原标签页。接入前可以在面板点 **撤回共享**。
 
-若面板停留在准备或接入阶段，Agent 可调用 `browser_status`；本机也可运行 `node cli.mjs status` 查看扩展和主机版本、共享状态及失败原因。若显示 `extension_reload_required`，在 `edge://extensions/` 重新加载静航，再开启后台；若 OpenCode 中缺少 `browser_attach`，在 `/mcps` 重新连接 `edge_quiet`。
+若面板停留在准备或接入阶段，Agent 可调用 `browser_status`；本机也可运行 `node cli.mjs status` 查看扩展和主机版本、共享状态及失败原因。若显示 `host_reload_required` 或 `extension_reload_required`，在 `edge://extensions/` 重新加载默览，再开启后台；若 OpenCode 中缺少 `browser_attach`，在 `/mcps` 重新连接 `edge_quiet`。
 
 共享操作会反映在原页面上。在已授权网站内可以继续导航；离开原网站、关闭标签或停止后台时会解除共享。通过页面打开的新标签需要单独授权。共享模式的快照和元素操作目前针对主文档；可视区域内的画布等内容也可用截图坐标操作。
 
@@ -60,7 +60,7 @@ node cli.mjs --session docs reset
 | --- | --- |
 | `status` | 查看扩展与本机主机版本、共享状态和失败原因 |
 | `tabs` | 查看当前会话内的页面编号、网址和共享状态 |
-| `attach` | 接入刚在静航面板共享的现有标签页 |
+| `attach` | 接入刚在默览面板共享的现有标签页 |
 | `open` | 打开 `url`，提供 `tab` 则使用已有页面；共享标签只允许同源导航 |
 | `snapshot` | 返回无障碍树及元素 ref，可用 `offset`、`limit` 分段读取 |
 | `click` / `hover` | 点击或悬停，传入 `target` |
@@ -88,7 +88,7 @@ HKCU\Software\Microsoft\Edge\NativeMessagingHosts\local.edge_quiet.host
 ## 排查和测试
 
 - `Specified native messaging host not found`：确认已用相同 Windows 账号运行 `install.cmd`。移动目录、升级 Node 或更换安装位置后重新运行，并在 Edge 中重新加载扩展。企业策略可能限制开发人员模式或本机消息。
-- 开启失败或显示另一份实例运行中：其他 Edge 配置文件可能已开启静航，先在该面板停止。若要停用，在扩展面板断开后到 `edge://extensions/` 关闭扩展。安装器不注册系统服务、启动项或计划任务。
+- 开启失败或显示另一份实例运行中：其他 Edge 配置文件可能已开启默览，先在该面板停止。若要停用，在扩展面板断开后到 `edge://extensions/` 关闭扩展。安装器不注册系统服务、启动项或计划任务。
 - `node setup.mjs --prepare`：只生成本机文件，保留注册表不变。
 - `npm test`：在临时测试配置中使用本地网页，验证隔离页与共享标签、原标签草稿与会话状态、MCP、CLI、预览和停止。测试用消息转发替代 Edge 查找注册表和建立 Native Port 的步骤，不使用日常页面。
 - `npm run test:installed`：在安装目录运行真实 Native Messaging 联测。它在独立 Edge 配置和测试管道中加载扩展，使用已注册的主机。

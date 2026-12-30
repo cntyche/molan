@@ -89,7 +89,7 @@ async function offer(port, tabId) {
 
 async function attach(page) {
   const { tabId } = page.debuggee;
-  if (attaching.has(tabId)) throw new Error('Edge 仍在处理此前的接入，请重新打开静航面板后再试。');
+  if (attaching.has(tabId)) throw new Error('Edge 仍在处理此前的接入，请重新打开默览面板后再试。');
   const connection = chrome.debugger.attach(page.debuggee, '1.3');
   attaching.add(tabId);
   try {
@@ -134,8 +134,8 @@ async function sharedCommand(port, { request, id, name, args }) {
     let result;
     if (name === 'claim') {
       const page = pendingShare;
-      if (!page || state.mode !== 'on') throw new Error('请先打开要继续操作的 Edge 标签，在静航面板点「共享当前标签页」。');
-      if (page.connecting) throw new Error('该标签页已经在接入，请在静航面板查看状态。');
+      if (!page || state.mode !== 'on') throw new Error('请先打开要继续操作的 Edge 标签，在默览面板点「共享当前标签页」。');
+      if (page.connecting) throw new Error('该标签页已经在接入，请在默览面板查看状态。');
       result = await claim(port, page);
     } else {
       const page = [...shared.values()].find(page => page.id === id && page.claimed);
@@ -230,7 +230,7 @@ chrome.runtime.onConnect.addListener(panel => {
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   if (msg.type !== 'share' || sender.url !== chrome.runtime.getURL('panel.html')) return;
   if (!native || !state.sharingAvailable || state.mode !== 'on') {
-    reply({ error: '静航当前不能共享标签页，请重新加载扩展并开启后台。' });
+    reply({ error: '默览当前不能共享标签页，请重新加载扩展并开启后台。' });
     return;
   }
   const port = native;

@@ -68,7 +68,7 @@ function renderShare(error = state.shareError) {
     ? `${pending.host} · ${pending.connecting ? '正在接入，Edge 可能显示调试提示。' : '已准备共享。请让 Agent 调用 browser_attach。'}`
     : state.sessions?.some(session => session.tabs.some(tab => tab.shared)) ? '有标签页已接入，可在下方会话查看。'
       : '共享后，Agent 可以接着操作原网页。接入时 Edge 会显示调试提示。';
-  if (!available && state.mode === 'on') error ||= 'Edge 正在运行旧版静航或缺少调试权限。请在 edge://extensions/ 重新加载静航，再开启后台。';
+  if (!available && state.mode === 'on') error ||= '默览的扩展或本机服务尚未更新，或 Edge 缺少调试权限。请在 edge://extensions/ 重新加载默览，再开启后台。';
   $('share-error').textContent = error || '';
   $('share-error').hidden = !error;
 }
@@ -93,7 +93,7 @@ function render(next) {
     showConfig();
   }
   renderTasks(sessions);
-  $('note').textContent = on ? '30 分钟无请求将自动断开。停止时关闭隔离页、结束共享并保留原标签。' : '开启后，同一 Windows 账号下的本地程序可调用静航。';
+  $('note').textContent = on ? '30 分钟无请求将自动断开。停止时关闭隔离页、结束共享并保留原标签。' : '开启后，同一 Windows 账号下的本地程序可调用默览。';
   if (!on || !wasOn) message(next.message);
 }
 
@@ -119,11 +119,11 @@ $('share').onclick = async () => {
   renderShare('');
   let error;
   try {
-    const [tab] = await within(chrome.tabs.query({ active: true, currentWindow: true }), 3000, 'Edge 未及时返回当前标签页，请重新打开静航面板。');
+    const [tab] = await within(chrome.tabs.query({ active: true, currentWindow: true }), 3000, 'Edge 未及时返回当前标签页，请重新打开默览面板。');
     if (!tab?.id) throw new Error('找不到当前标签页，请切到要共享的网页后重试。');
     const response = await within(chrome.runtime.sendMessage({ type: 'share', tabId: tab.id }), 8500,
-      '静航扩展未确认共享。请在 edge://extensions/ 重新加载静航后再试。');
-    if (!response?.ok) throw new Error(response?.error ?? '静航尚未更新，无法确认共享状态。');
+      '默览扩展未确认共享。请在 edge://extensions/ 重新加载默览后再试。');
+    if (!response?.ok) throw new Error(response?.error ?? '默览尚未更新，无法确认共享状态。');
   } catch (err) {
     error = err.message;
   } finally {

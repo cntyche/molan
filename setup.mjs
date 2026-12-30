@@ -18,7 +18,7 @@ const cmd = [
 ];
 writeFileSync(launcher, cmd.join('\r\n'));
 writeFileSync(manifest, JSON.stringify({
-  name: nativeName, description: 'Edge Quiet native bridge',
+  name: nativeName, description: '默览 · molan Native Messaging Host',
   path: launcher, type: 'stdio', allowed_origins: [origin]
 }, null, 2));
 const examples = configs();
@@ -31,5 +31,5 @@ if (process.argv.includes('--prepare')) {
 } else {
   const key = `HKCU\\Software\\Microsoft\\Edge\\NativeMessagingHosts\\${nativeName}`;
   execFileSync(join(process.env.SystemRoot, 'System32', 'reg.exe'), ['add', key, '/ve', '/t', 'REG_SZ', '/d', manifest, '/f'], { windowsHide: true });
-  console.log(`\n静航已注册到当前 Windows 用户。\n\n1. 在 Edge 中访问 edge://extensions/，打开“开发人员模式”。\n2. 点击“加载解压缩的扩展”，选择：\n   ${join(root, 'extension')}\n3. 打开“静航”，点击“开启后台”，复制适合你的 Agent 配置。\n\n配置示例：${dir}\n移动安装目录后请重新运行 install.cmd。\n`);
+  console.log(`\n默览已注册到当前 Windows 用户。\n\n1. 在 Edge 中访问 edge://extensions/，打开“开发人员模式”。\n2. 点击“加载解压缩的扩展”，选择：\n   ${join(root, 'extension')}\n3. 打开“默览”，点击“开启后台”，复制适合你的 Agent 配置。\n\n配置示例：${dir}\n移动安装目录后请重新运行 install.cmd。\n`);
 }

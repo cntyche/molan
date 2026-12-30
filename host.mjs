@@ -11,7 +11,7 @@ let lastUse = Date.now();
 let changed;
 let nextRequest = 0;
 const sharedRequests = new Map();
-const reloadMessage = 'Edge 尚未加载支持新版共享的静航扩展。请在 edge://extensions/ 重新加载静航，然后开启后台。';
+const reloadMessage = 'Edge 尚未加载支持新版共享的默览扩展。请在 edge://extensions/ 重新加载默览，然后开启后台。';
 let shareStatus = { phase: 'extension_reload_required', message: reloadMessage };
 const engine = new Engine(() => {
   changed ??= setTimeout(() => {
@@ -24,7 +24,7 @@ function sharedCommand(name, id, args) {
   if (stopping) return Promise.reject(new Error('后台服务已停止。'));
   if (name === 'claim' && !shareStatus.extensionVersion) return Promise.reject(new Error(reloadMessage));
   if (name === 'claim' && shareStatus.phase === 'permission_required') {
-    return Promise.reject(new Error('Edge 尚未授予静航调试权限，请在 edge://extensions/ 重新加载扩展并按提示确认。'));
+    return Promise.reject(new Error('Edge 尚未授予默览调试权限，请在 edge://extensions/ 重新加载扩展并按提示确认。'));
   }
   const request = ++nextRequest;
   return new Promise((resolve, reject) => {
