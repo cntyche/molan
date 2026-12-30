@@ -10,50 +10,100 @@
 </head>
 <body>
   <header>
-    <img src="icon.svg" width="28" height="28" alt="">
-    <h1>默览</h1><span class="wordmark">Molan</span>
-    <span id="status" role="status">未开启</span>
+    <button class="icon" id="back" aria-label="返回首页" title="返回首页" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m11 5-7 7 7 7M4 12h16"/></svg>
+    </button>
+    <h1 id="brand">默览 <span lang="en">Molan</span></h1>
+    <h1 id="page-title" hidden></h1>
+    <nav aria-label="浮窗菜单">
+      <button class="icon" id="help-button" aria-label="使用帮助" title="使用帮助" aria-controls="guide" aria-expanded="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.25"/><path d="M9.25 9a2.8 2.8 0 1 1 4.4 2.3c-1.2.85-1.65 1.2-1.65 2.45M12 17h.01"/></svg>
+      </button>
+      <button class="icon" id="settings-button" aria-label="设置" title="设置" aria-controls="settings" aria-expanded="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 4.6.6-2.1h3.8l.6 2.1 2 1.2 2.2-.5 1.9 3.3-1.5 1.7v3.4l1.5 1.7-1.9 3.3-2.2-.5-2 1.2-.6 2.1h-3.8l-.6-2.1-2-1.2-2.2.5-1.9-3.3 1.5-1.7v-3.4L3.4 8.6l1.9-3.3 2.2.5Z"/><circle cx="12" cy="12" r="3.35"/></svg>
+      </button>
+    </nav>
   </header>
-  <main>
-    <section class="hero">
-      <h2 id="title">后台已关闭</h2>
-      <p id="summary">独立运行，不占用鼠标和键盘</p>
-      <button id="toggle" disabled><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M10 2v7M5 5a7 7 0 1 0 10 0"/></svg><span>开启后台</span></button>
+  <p id="message" role="alert" hidden></p>
+  <main id="home">
+    <section class="hero" aria-labelledby="title">
+      <h2 id="title" aria-live="polite"><span id="subject">后台</span><span id="status">读取中</span></h2>
+      <p id="summary" hidden></p>
+      <button id="toggle" disabled>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v9M6.5 6.1a9 9 0 1 0 11 0"/></svg>
+        <span>开启后台</span>
+      </button>
     </section>
-    <p id="message" role="alert" hidden></p>
-    <section id="sharing" hidden>
-      <h3>继续当前网页</h3>
-      <p id="share-note" role="status">共享当前标签后，Agent 可以接着操作原网页。</p>
+    <section id="sharing" aria-label="共享标签页" hidden>
+      <p id="share-note" role="status" hidden></p>
       <div class="line">
-        <button id="share">共享当前标签页</button>
+        <button id="share" aria-describedby="share-note">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 4H6a3 3 0 0 0-3 3v10a3 3 0 0 0 3 3h12a3 3 0 0 0 3-3v-6M3 9h7m1 5L21 4m-5 0h5v5"/></svg>
+          共享当前标签页
+        </button>
         <button id="cancel-share" hidden>撤回共享</button>
       </div>
       <p id="share-error" role="alert" hidden></p>
     </section>
-    <section id="guide">
-      <h3>首次使用</h3>
-      <ol>
-        <li>双击安装包中的 <code>install.cmd</code>。</li>
-        <li>开启后台，复制配置到你的 Agent。</li>
-      </ol>
-    </section>
     <section id="tasks" hidden>
-      <h3>后台会话 <small>空闲 15 分钟后结束</small></h3>
+      <h3>后台会话</h3>
       <div id="sessions"></div>
       <figure id="preview" hidden>
-        <figcaption><span id="caption"></span><button id="refresh">刷新</button><button id="hide">收起</button></figcaption>
-        <img id="shot" alt="网页截图">
+        <figcaption><span id="caption" role="status"></span><button id="refresh">刷新</button><button id="hide">收起</button></figcaption>
+        <div class="frame"><img id="shot" alt="网页截图" hidden></div>
       </figure>
     </section>
-    <section id="setup" hidden>
-      <h3>接入 Agent</h3>
-      <div class="line">
-        <select id="client" aria-label="客户端"></select>
-        <button id="copy">复制配置</button>
-      </div>
-      <textarea id="config" readonly spellcheck="false" aria-label="本机接入配置"></textarea>
-    </section>
   </main>
-  <footer id="note">开启后，同一 Windows 账号下的本地程序可调用默览。</footer>
+  <section class="subpage" id="guide" aria-label="使用帮助" hidden>
+      <h2>首次使用
+        <svg class="sprig" viewBox="0 0 32 24" aria-hidden="true">
+          <path d="M2 21Q11 12 26 9M12 14 11 7"/>
+          <path d="M12 14C6 11 7 5 10 2c4 4 6 8 2 12Zm5-2C20 5 25 5 31 6c-2 5-7 8-14 6Zm-6 3c6-2 11 1 13 5-5 1-10 0-13-5Z"/>
+        </svg>
+      </h2>
+      <ol role="list">
+        <li>双击安装包中的 <code>install.cmd</code>。</li>
+        <li>开启后台，在「设置」中选择客户端，将配置复制到你的 Agent。</li>
+      </ol>
+      <h2>共享标签页</h2>
+      <p>在目标网页点「共享当前标签页」，让 Agent 调用 <code>browser_attach</code>。接入时 Edge 会显示调试提示，操作会直接作用于原网页。</p>
+      <p>接入前可撤回共享。共享另一页会替换待接入的标签。</p>
+      <h2>后台与会话</h2>
+      <p>后台独立运行，不占用鼠标和键盘。会话空闲 15 分钟后结束，后台 30 分钟无请求会自动断开。</p>
+      <p>停止后台会关闭隔离页、结束共享并保留原标签。</p>
+      <footer>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c2.7 2 5.7 3 8.5 3.8v5C20.5 16 17 20 12 22c-5-2-8.5-6-8.5-11.2v-5C6.3 5 9.3 4 12 2Z"/><path d="m8.5 12 2.4 2.3 4.6-4.9"/></svg>
+        <span>开启后，同一 Windows 账号下的本地程序可调用默览。请只在可信环境开启。</span>
+      </footer>
+  </section>
+  <section class="subpage" id="settings" aria-label="设置" hidden>
+    <section aria-labelledby="setup-title">
+      <div class="line">
+        <h2 id="setup-title">接入 Agent</h2>
+        <button id="start-setup" disabled>开启后台</button>
+        <button id="view-config" aria-expanded="false" aria-controls="config" hidden>
+          <span>查看配置</span>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
+      </div>
+      <div class="line" id="setup" hidden>
+        <label class="picker">
+          <select id="client" aria-label="客户端"></select>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+        </label>
+        <button id="copy" aria-live="polite">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="13" rx="3"/><path d="M15 5a2 2 0 0 0-2-2H6a3 3 0 0 0-3 3v7q0 2 2 2"/></svg>
+          <span>复制配置</span>
+        </button>
+      </div>
+      <p id="copy-note" role="status" hidden></p>
+      <textarea id="config" readonly spellcheck="false" aria-label="本机接入配置" hidden></textarea>
+    </section>
+    <section id="display" aria-labelledby="display-title">
+      <h2 id="display-title">首页显示</h2>
+      <label class="line">会话与页面统计<input id="show-stats" type="checkbox" role="switch" checked></label>
+      <label class="line">会话最近操作<input id="show-action" type="checkbox" role="switch"></label>
+    </section>
+  </section>
 </body>
 </html>
