@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "默览 · molan",
-  "version": "1.1.3",
+  "version": "1.1.4",
   "description": "授权本机 Agent 操作独立的无界面 Edge，或接入你选中的现有标签页。",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAzeEQv0SfXQ+Muo6FSye1/OiZA4Zsx6SDuDB38+rkHLNkskc1Uz/2F/3TyCLYYRGi8VBOoy/tdm0XqUjkqLRQqJuNvf8w4ZtLier1Y8Evx9gfb2QnXjzbEJLJ5rJYc1mL0Yax2Sgt6A+81tJMgu6Qzf+LHnlQ/L3xgB8rtv8ZfSb80uTdEg2LbXztPZbPAYzenfqw6cQs2c5PHwiGqZhr+xh7rIsyI/Y8CjDn+xRbBlf5fmrZKw1gy1Zc7LORwS24AWZqHX1aaU9jRmy2o7euVX5RroJkHnq8s5P/sotWbFcHacXCeuoy2alxq3gl29bQWzPLaoiXjYAgsCTohGfPAwIDAQAB",
   "permissions": ["nativeMessaging", "debugger"],

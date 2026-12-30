@@ -25,7 +25,8 @@ function update(next) {
 
 function showOffer(shareError) {
   if (state.mode !== 'on') return;
-  const offer = pendingShare && { host: new URL(pendingShare.origin).host, connecting: pendingShare.connecting };
+  const offer = pendingShare && { id: pendingShare.id, tabId: pendingShare.debuggee.tabId,
+    host: new URL(pendingShare.origin).host, connecting: pendingShare.connecting };
   update({ ...state, preparingShare: offering, pendingShare: offer, shareError });
   reportShareStatus();
 }
@@ -33,9 +34,9 @@ function showOffer(shareError) {
 function reportShareStatus() {
   if (state.mode !== 'on') return;
   const attached = [...shared.values()].filter(page => page.claimed).length;
-  const pending = state.pendingShare;
-  const phase = !chrome.debugger ? 'permission_required' : pending ? (pending.connecting ? 'connecting' : 'ready') :
-    offering ? 'preparing' : state.shareError ? 'error' : attached ? 'attached' : 'idle';
+  const pending = offering ? undefined : state.pendingShare;
+  const phase = !chrome.debugger ? 'permission_required' : offering ? 'preparing' :
+    pending ? (pending.connecting ? 'connecting' : 'ready') : state.shareError ? 'error' : attached ? 'attached' : 'idle';
   native?.postMessage({ type: 'shared:status', extensionVersion: chrome.runtime.getManifest().version,
     phase, site: pending?.host, attached, message: state.shareError });
 }
@@ -71,7 +72,9 @@ async function tabOrigin(tabId) {
 }
 
 async function offer(port, tabId) {
-  if (offering || pendingShare) throw new Error('请先接入或撤回正在等待共享的标签页。');
+  if (offering) throw new Error('正在准备共享标签页，请稍后重试。');
+  if (pendingShare?.connecting) throw new Error('请等待当前标签页接入完成，或先撤回共享。');
+  if (pendingShare?.debuggee.tabId === tabId) throw new Error('当前标签页已经准备共享。');
   offering = true;
   showOffer();
   try {
@@ -133,6 +136,7 @@ async function sharedCommand(port, { request, id, name, args }) {
   try {
     let result;
     if (name === 'claim') {
+      if (offering) throw new Error('正在准备共享标签页，请稍后重试。');
       const page = pendingShare;
       if (!page || state.mode !== 'on') throw new Error('请先打开要继续操作的 Edge 标签，在默览面板点「共享当前标签页」。');
       if (page.connecting) throw new Error('该标签页已经在接入，请在默览面板查看状态。');
@@ -213,7 +217,7 @@ chrome.runtime.onConnect.addListener(panel => {
     if (!native || state.mode !== 'on') return;
     if (msg.type === 'cancel-share') {
       const page = pendingShare;
-      if (page) {
+      if (page && page.id === msg.id && !offering) {
         clearOffer(page);
         void release(page);
       }

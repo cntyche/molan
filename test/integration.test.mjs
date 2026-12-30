@@ -221,6 +221,41 @@ test('Edge extension and MCP/CLI operate isolated pages and explicitly shared ta
   await call('close', { tab });
   assert.equal(existing.isClosed(), false);
   assert.equal((await raw('snapshot', { tab })).isError, true);
+
+  await offerExistingTab();
+  await withToolbarPopup(edge, worker, unrelated, async evaluate => {
+    const note = await evaluate(`new Promise(resolve => {
+      const timer = setInterval(() => {
+        const note = document.querySelector('#share-note')?.textContent;
+        if (note?.includes('已准备共享')) {
+          clearInterval(timer);
+          resolve(note);
+        }
+      }, 20);
+    })`);
+    assert.match(note, /已准备共享/);
+    assert.equal(await evaluate(`(() => {
+      const share = document.querySelector('#share');
+      if (share.hidden || share.disabled) return false;
+      share.click();
+      return true;
+    })()`), true, 'The second tab must be shareable while the first tab is waiting');
+    await evaluate(`new Promise(resolve => {
+      const timer = setInterval(() => {
+        const share = document.querySelector('#share');
+        if (share?.hidden && !document.querySelector('#cancel-share')?.hidden) {
+          clearInterval(timer);
+          resolve();
+        }
+      }, 20);
+    })`);
+  });
+  const replacement = JSON.parse(await call('attach'));
+  assert.equal(replacement.url, unrelated.url());
+  await call('close', { tab: replacement.tab });
+  assert.equal(existing.isClosed(), false);
+  assert.equal(unrelated.isClosed(), false);
+
   await offerExistingTab();
   await call('attach');
   await call('reset');

@@ -3,6 +3,8 @@ const port = chrome.runtime.connect({ name: 'panel' });
 let state = {};
 let selected;
 let preparingShare = false;
+let activeTabId;
+let activeTabQuery;
 
 function message(text) {
   $('message').textContent = text || '';
@@ -58,19 +60,32 @@ function renderTasks(sessions) {
 
 function renderShare(error = state.shareError) {
   const pending = state.pendingShare;
-  const preparing = preparingShare || (state.preparingShare && !error);
+  const onCurrentTab = !!pending && pending.tabId === activeTabId;
+  const preparing = preparingShare || state.preparingShare;
   const available = state.sharingAvailable === true;
   $('sharing').hidden = state.mode !== 'on';
-  $('share').hidden = !!pending;
-  $('share').disabled = preparing || !available;
+  $('share').hidden = onCurrentTab;
+  $('share').disabled = preparing || !available || pending?.connecting === true;
   $('cancel-share').hidden = !pending;
+  $('cancel-share').disabled = preparing;
   $('share-note').textContent = preparing ? '正在准备共享…' : pending
-    ? `${pending.host} · ${pending.connecting ? '正在接入，Edge 可能显示调试提示。' : '已准备共享。请让 Agent 调用 browser_attach。'}`
+    ? `${pending.host} · ${pending.connecting ? '正在接入，Edge 可能显示调试提示。'
+      : onCurrentTab ? '已准备共享。请让 Agent 调用 browser_attach。'
+        : '另一个标签页已准备共享。共享当前标签页可替换它。'}`
     : state.sessions?.some(session => session.tabs.some(tab => tab.shared)) ? '有标签页已接入，可在下方会话查看。'
       : '共享后，Agent 可以接着操作原网页。接入时 Edge 会显示调试提示。';
   if (!available && state.mode === 'on') error ||= '默览的扩展或本机服务尚未更新，或 Edge 缺少调试权限。请在 edge://extensions/ 重新加载默览，再开启后台。';
   $('share-error').textContent = error || '';
   $('share-error').hidden = !error;
+}
+
+async function refreshActiveTab() {
+  const query = chrome.tabs.query({ active: true, currentWindow: true });
+  activeTabQuery = query;
+  const [tab] = await query.catch(() => []);
+  if (activeTabQuery !== query) return;
+  activeTabId = tab?.id;
+  renderShare();
 }
 
 function render(next) {
@@ -85,7 +100,6 @@ function render(next) {
   $('toggle').disabled = !['on', 'off'].includes(next.mode);
   $('toggle').querySelector('span').textContent = on ? '停止全部并断开' : '开启后台';
   $('guide').hidden = on;
-  if (!on || next.pendingShare || next.shareError) preparingShare = false;
   renderShare();
   $('setup').hidden = !on;
   if (on && !wasOn) {
@@ -113,6 +127,8 @@ port.onDisconnect.addListener(() => {
   $('cancel-share').disabled = true;
   message('扩展已重载，请重新打开面板。');
 });
+chrome.tabs.onActivated.addListener(refreshActiveTab);
+void refreshActiveTab();
 $('toggle').onclick = () => port.postMessage({ type: state.mode === 'on' ? 'stop' : 'start' });
 $('share').onclick = async () => {
   preparingShare = true;
@@ -131,7 +147,7 @@ $('share').onclick = async () => {
     renderShare(error);
   }
 };
-$('cancel-share').onclick = () => port.postMessage({ type: 'cancel-share' });
+$('cancel-share').onclick = () => port.postMessage({ type: 'cancel-share', id: state.pendingShare?.id });
 $('client').onchange = showConfig;
 $('refresh').onclick = () => preview(selected.number, selected.tab);
 $('hide').onclick = hide;
