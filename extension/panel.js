@@ -39,7 +39,7 @@ function renderTasks(sessions) {
     const detail = document.createElement('small');
     const tab = s.tabs.find(t => t.id === s.active);
     title.textContent = `${s.number} · ${tab?.host ?? '暂无页面'}`;
-    detail.textContent = `${s.tabs.length} 页 · ${s.busy ? '正在执行' : '上次操作'} ${s.action}`;
+    detail.textContent = `${s.tabs.length} 页 · ${tab?.shared ? '共享原标签 · ' : ''}${s.busy ? '正在执行' : '上次操作'} ${s.action}`;
     info.append(title, detail);
     const view = document.createElement('button');
     view.textContent = '预览';
@@ -67,13 +67,19 @@ function render(next) {
   $('toggle').disabled = !['on', 'off'].includes(next.mode);
   $('toggle').querySelector('span').textContent = on ? '停止全部并断开' : '开启后台';
   $('guide').hidden = on;
+  $('sharing').hidden = !on;
+  $('share').hidden = !!next.pendingShare;
+  $('cancel-share').hidden = !next.pendingShare;
+  $('share-note').textContent = next.pendingShare
+    ? `${next.pendingShare.host} 已准备共享。请让 Agent 调用 browser_attach。`
+    : '共享当前标签后，Agent 可以接着操作原网页。Edge 会显示调试提示。';
   $('setup').hidden = !on;
   if (on && !wasOn) {
     $('client').replaceChildren(...Object.keys(next.configs).map(name => new Option(name, name)));
     showConfig();
   }
   renderTasks(sessions);
-  $('note').textContent = on ? '仅允许可信的本机程序调用。30 分钟无请求将自动断开。停止后，所有后台页面及临时登录状态都会关闭。' : '开启后，同一 Windows 账号下的本地程序可调用独立 Edge。不会共享日常浏览器的登录状态。';
+  $('note').textContent = on ? '30 分钟无请求将自动断开。停止时关闭隔离页、结束共享并保留原标签。' : '开启后，同一 Windows 账号下的本地程序可调用静航。';
   if (!on || !wasOn) message(next.message);
 }
 
@@ -89,6 +95,8 @@ port.onMessage.addListener(msg => {
 });
 port.onDisconnect.addListener(() => { $('toggle').disabled = true; message('扩展已重载，请重新打开面板。'); });
 $('toggle').onclick = () => port.postMessage({ type: state.mode === 'on' ? 'stop' : 'start' });
+$('share').onclick = () => { message(''); port.postMessage({ type: 'share' }); };
+$('cancel-share').onclick = () => port.postMessage({ type: 'cancel-share' });
 $('client').onchange = showConfig;
 $('refresh').onclick = () => preview(selected.number, selected.tab);
 $('hide').onclick = hide;

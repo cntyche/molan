@@ -29,6 +29,14 @@
       <button id="toggle" disabled><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M10 2v7M5 5a7 7 0 1 0 10 0"/></svg><span>开启后台</span></button>
     </section>
     <p id="message" role="alert" hidden></p>
+    <section id="sharing" hidden>
+      <h3>继续当前网页</h3>
+      <p id="share-note">共享当前标签后，Agent 可以接着操作原网页。Edge 会显示调试提示。</p>
+      <div class="line">
+        <button id="share">共享当前标签页</button>
+        <button id="cancel-share" hidden>撤回共享</button>
+      </div>
+    </section>
     <section id="guide">
       <h3>首次使用</h3>
       <ol>
@@ -41,7 +49,7 @@
       <div id="sessions"></div>
       <figure id="preview" hidden>
         <figcaption><span id="caption"></span><button id="refresh">刷新</button><button id="hide">收起</button></figcaption>
-        <img id="shot" alt="独立 Edge 中的页面截图">
+        <img id="shot" alt="网页截图">
       </figure>
     </section>
     <section id="setup" hidden>
@@ -53,6 +61,6 @@
       <textarea id="config" readonly spellcheck="false" aria-label="本机接入配置"></textarea>
     </section>
   </main>
-  <footer id="note">开启后，同一 Windows 账号下的本地程序可调用独立 Edge。不会共享日常浏览器的登录状态。</footer>
+  <footer id="note">开启后，同一 Windows 账号下的本地程序可调用静航。</footer>
 </body>
 </html>

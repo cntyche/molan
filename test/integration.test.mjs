@@ -23,10 +23,12 @@ async function cli(...args) {
   return JSON.parse(stdout);
 }
 
-test('Edge extension ➜ native host ⇄ MCP + CLI ⇄ independent headless Edge', { timeout: 60000 }, async t => {
+test('Edge extension and MCP/CLI operate isolated pages and explicitly shared tabs', { timeout: 90000 }, async t => {
+  const cookieName = 'quiet-test-session';
   const site = createServer((req, res) => {
     res.setHeader('content-type', 'text/html; charset=utf-8');
     res.end(`<!doctype html><title>Quiet 测试</title>
+      ${req.headers.cookie?.includes(cookieName + '=yes') ? '<p>原标签已登录</p>' : ''}
       <label>城市<input id="city"></label>
       <select aria-label="出行" id="mode"><option value="bike">骑行</option><option value="walk">步行</option></select>
       <button onclick="out.textContent=city.value+' '+mode.value;localStorage.last=city.value">确认</button>
@@ -63,7 +65,7 @@ test('Edge extension ➜ native host ⇄ MCP + CLI ⇄ independent headless Edge
     assert.ok(!answer.isError, answer.content[0].text);
     return answer.content[0].text;
   };
-  assert.equal((await mcp.listTools()).tools.length, 14);
+  assert.equal((await mcp.listTools()).tools.length, 15);
   if (!installed) assert.equal((await raw('tabs')).isError, true);
   await panel.locator('#toggle').click();
   await panel.locator('#setup:visible, #message:visible').first().waitFor();
@@ -109,8 +111,78 @@ test('Edge extension ➜ native host ⇄ MCP + CLI ⇄ independent headless Edge
   await panel.getByRole('button', { name: '结束', exact: true }).click();
   await panel.getByText('等待 Agent 接入').waitFor();
   assert.equal(JSON.parse(await call('tabs')).current, null);
-  await call('open', { url });
+
+  const existing = await edge.newPage();
+  await edge.addCookies([{ name: cookieName, value: 'yes', url, httpOnly: true }]);
+  await existing.goto(url);
+  await existing.locator('#city').fill('原标签草稿');
+  await existing.evaluate(() => {
+    sessionStorage.setItem('live', '原标签会话');
+    document.querySelector('#out').textContent = sessionStorage.getItem('live');
+  });
+  assert.equal((await raw('attach')).isError, true);
+  async function offerExistingTab() {
+    await existing.bringToFront();
+    // The test panel is an ordinary extension page, not the browser action popup.
+    await panel.locator('#share').evaluate(button => button.click());
+    await panel.locator('#cancel-share:visible, #message:visible').first().waitFor();
+    assert.equal(await panel.locator('#cancel-share').isVisible(), true, await panel.locator('#message').textContent());
+  }
+  await offerExistingTab();
+  const shared = JSON.parse(await call('attach'));
+  const tab = shared.tab;
+  assert.equal(shared.url, url);
+  assert.equal(shared.shared, true);
+  assert.deepEqual(JSON.parse(await call('tabs', {}, 'other')).tabs, []);
+  assert.equal((await raw('attach', {}, 'other')).isError, true);
+  assert.equal((await raw('snapshot', { tab }, 'other')).isError, true);
+  const liveTree = await call('snapshot', { tab });
+  assert.match(liveTree, /原标签已登录/);
+  assert.match(liveTree, /原标签会话/);
+  assert.match(liveTree, /原标签草稿/);
+  const liveRef = liveTree.match(/textbox "城市".*?ref=(e\d+)/)?.[1];
+  assert.ok(liveRef, liveTree);
+  await call('fill', { tab, target: liveRef, text: '共享后修改' });
+  await call('select', { tab, target: 'css:#mode', value: 'walk' });
+  await call('click', { tab, target: 'text:确认' });
+  await call('wait', { tab, text: '共享后修改 walk' });
+  assert.equal(await existing.locator('#out').textContent(), '共享后修改 walk');
+  assert.equal(await existing.evaluate(() => sessionStorage.getItem('live')), '原标签会话');
+  assert.equal((await raw('screenshot', { tab })).content[1]?.mimeType, 'image/jpeg');
+  assert.equal((await raw('open', { tab, url: url.replace('127.0.0.1', 'localhost') })).isError, true);
+  await call('close', { tab });
+  assert.equal(existing.isClosed(), false);
+  assert.equal((await raw('snapshot', { tab })).isError, true);
+  await offerExistingTab();
+  await call('attach');
+  await call('reset');
+  assert.equal(existing.isClosed(), false);
+  assert.equal(await existing.locator('#city').inputValue(), '共享后修改');
+  await offerExistingTab();
+  const navigation = JSON.parse(await call('attach'));
+  await call('open', { tab: navigation.tab, url: url + 'shared-second' });
+  assert.equal(existing.url(), url + 'shared-second');
+  await call('back', { tab: navigation.tab });
+  assert.equal(existing.url(), url);
+  await existing.goto(url.replace('127.0.0.1', 'localhost'));
+  await panel.locator('#tasks').getByText(/0 页/).waitFor();
+  assert.deepEqual(JSON.parse(await call('tabs')).tabs, []);
+  assert.equal((await raw('snapshot', { tab: navigation.tab })).isError, true);
+  await existing.goto(url);
+  await offerExistingTab();
+  await call('attach');
+  const isolated = JSON.parse(await call('open', { url }));
+  assert.doesNotMatch(await call('snapshot', { tab: isolated.tab }), /原标签已登录/);
   await panel.locator('#toggle').click();
   await panel.getByText('未开启', { exact: true }).waitFor();
   assert.equal((await raw('tabs')).isError, true);
+  assert.equal(existing.isClosed(), false);
+  const canStillDebug = await worker.evaluate(async url => {
+    const { tabId } = (await chrome.debugger.getTargets()).find(target => target.url === url);
+    try {
+      await chrome.debugger.sendCommand({ tabId }, 'Page.getFrameTree');
+      return true;
+    } catch { return false; }
+  }, url);
+  assert.equal(canStillDebug, false);
 });

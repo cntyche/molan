@@ -30,6 +30,7 @@ li { padding: 2px 0 3px 3px; }
 li::marker { color: #0c7966; font-weight: 700; }
 code { color: #076555; }
 .line { gap: 8px; }
+#share-note { margin-bottom: 8px; overflow-wrap: anywhere; }
 select, textarea, .task { background: white; color: #1b393b; border: 1px solid #dce5e2; }
 select { padding: 7px 10px; flex: 1; height: 36px; }
 textarea { margin-top: 8px; width: 100%; resize: vertical; font: 11px/1.55 Consolas, monospace; padding: 9px; height: 79px; }
@@ -41,6 +42,6 @@ textarea { margin-top: 8px; width: 100%; resize: vertical; font: 11px/1.55 Conso
 figure { margin-top: 9px; }
 figcaption { gap: 6px; margin-bottom: 6px; }
 #caption { flex: 1; font-size: 12px; }
-#shot { display: block; width: 100%; aspect-ratio: 1.6; background: #e3ece9; border-radius: 8px; border: 1px solid #dde7e3; }
+#shot { display: block; width: 100%; background: #e3ece9; border-radius: 8px; border: 1px solid #dde7e3; }
 #message { color: #8c412c; background: #fff1e6; border-radius: 9px; padding: 10px; margin-top: 12px; overflow-wrap: anywhere; }
 footer { margin: 16px 0 0; padding: 12px 0 16px; border-top: 1px solid #dce6e3; }

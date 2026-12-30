@@ -1,9 +1,9 @@
 {
   "name": "edge-quiet",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
-  "description": "Edge 静航 · 在独立的无界面 Edge 中执行 Agent 任务",
+  "description": "Edge 静航 · 使用隔离后台页或接入用户授权的 Edge 标签",
   "engines": { "node": ">=22.12" },
   "scripts": {
     "test": "node --test --test-concurrency=1 test/integration.test.mjs",

@@ -1,6 +1,6 @@
 # 静航 · Edge Quiet
 
-Windows 上的 Edge 扩展。用扩展开启和停止后台浏览，支持 **MCP stdio** 的 Agent 可以直接调用，能执行本机命令的工具也可以使用 CLI。运行时无需把浏览器窗口切到前台。
+Windows 上的 Edge 扩展。Agent 可以在独立的无界面 Edge 里工作，也可以接着操作你选中的现有 Edge 标签页。支持 **MCP stdio** 和 CLI。
 
 ## 安装和接入
 
@@ -18,12 +18,22 @@ Windows 上的 Edge 扩展。用扩展开启和停止后台浏览，支持 **MCP
 
 已连接 MCP 只说明客户端发现了工具。扩展处于关闭状态时，网页操作会返回开启提示。远端云 Agent 需要有本机 MCP 或本机命令执行能力；仅支持远程 HTTP 的客户端不能直接接入。
 
+已装旧版时，在 `edge://extensions/` 重新加载静航，并按 Edge 的提示确认新增的调试权限。随后让客户端重新连接 `edge_quiet`。原目录里的 MCP 配置可以继续使用。
+
+## 接着操作已打开的标签页
+
+1. 切到已经登录或操作到一半的网页，在 **静航** 面板点击 **共享当前标签页**。Edge 会显示调试提示；每次只授权选中的普通 HTTP/HTTPS 标签页。
+2. 对 Agent 说：**“请用 edge_quiet 接入我刚共享的标签页，接着当前页面操作。”** Agent 调用 `browser_attach` 获得 `tab`，随后用 `browser_snapshot` 查看页面。使用的是同一个标签页，因此登录态、未提交的表单和页内状态都可以继续使用。
+3. 在面板点 **结束**、在 Edge 调试提示中停止调试，或让 Agent 调用 `browser_close`，都能结束共享并保留原标签页。接入前可以在面板点 **撤回共享**。
+
+共享操作会反映在原页面上。在已授权网站内可以继续导航；离开原网站、关闭标签或停止后台时会解除共享。通过页面打开的新标签需要单独授权。共享模式的快照和元素操作目前针对主文档；可视区域内的画布等内容也可用截图坐标操作。
+
 ## 使用和控制
 
-- 在扩展面板点击 **预览** 获取该会话当前页面的静态截图，**刷新** 可重新获取。预览不会激活网页。点击 **结束** 关闭该会话；**停止全部并断开** 会关闭所有后台页面并停止接受命令。已经提交给网站的操作无法撤回。
-- 每个 MCP 进程拥有独立的临时浏览器上下文。OpenCode 提供会话标识时，会在同一进程内继续区分会话。CLI 用 `--session` 区分任务，默认名为 `default`。同名 CLI 调用会接着上次的页面操作。
+- 在扩展面板点击 **预览** 获取当前页面的静态截图，**刷新** 可重新获取。**结束** 或 **停止全部并断开** 会关闭相应的隔离页、解除共享并保留用户的原标签。已经提交给网站的操作无法撤回。
+- 每个会话拥有自己创建的隔离页和已接入的共享标签。OpenCode 提供会话标识时，会在同一进程内继续区分会话。CLI 用 `--session` 区分任务，默认名为 `default`。同名 CLI 调用会接着上次的页面操作。
 - 一个服务最多 8 个会话，每个会话最多 12 页。单会话空闲约 15 分钟后结束，整个服务 30 分钟无请求后自动断开。最后一个会话结束时释放无界面浏览器。重新开启需要点击扩展。
-- 网页在独立的无界面 Edge 中运行，窗口、鼠标和按键事件都由 Playwright 在该实例内部处理。不会接管日常窗口、原有标签或日常 Edge 的登录状态。网站可能限制无界面浏览器，系统级对话框、硬件验证和需要人工确认的登录不适合此模式。
+- `browser_open` 省略 `tab` 时仍在独立的无界面 Edge 中打开新页，登录态与日常浏览器隔离。已接入共享标签后，需要在原页继续时，显式传入该 `tab`。
 
 ## 命令行示例
 
@@ -38,14 +48,17 @@ node cli.mjs --session docs screenshot --out page.jpg
 node cli.mjs --session docs reset
 ```
 
+共享原标签时，在面板授权后运行 `node cli.mjs --session docs attach`，再对返回的 `tab` 调用 `snapshot` 等命令。
+
 `screenshot` 的 `--out` 只用于 CLI，使用新文件名，遇到同名文件会报错。省略时返回 JPEG 的 Base64。MCP 客户端直接接收图片内容；纯文本模型可只调用 `snapshot`。
 
 ### 工具
 
 | 名称（省略 `browser_`） | 用途和主要参数 |
 | --- | --- |
-| `tabs` | 查看当前会话内的页面编号与网址 |
-| `open` | 打开 `url`，提供 `tab` 则使用已有页面 |
+| `tabs` | 查看当前会话内的页面编号、网址和共享状态 |
+| `attach` | 接入刚在静航面板共享的现有标签页 |
+| `open` | 打开 `url`，提供 `tab` 则使用已有页面；共享标签只允许同源导航 |
 | `snapshot` | 返回无障碍树及元素 ref，可用 `offset`、`limit` 分段读取 |
 | `click` / `hover` | 点击或悬停，传入 `target` |
 | `fill` | 用 `text` 替换 `target` 输入框内容 |
@@ -53,15 +66,15 @@ node cli.mjs --session docs reset
 | `press` | 发送 `key`，如 `Tab`、`Enter`、`ArrowDown`，可指定 `target` |
 | `scroll` | 按 `dy` 滚动像素，可指定 `target` |
 | `wait` | 等待 `text` 或 `target` 可见，`timeout` 最多 15000 毫秒 |
-| `screenshot` | 截取独立页面的 1280 × 800 可视区 |
-| `back` / `close` | 返回上一页、关闭页面 |
-| `reset` | 结束本会话，包括其所有页面和临时站点数据 |
+| `screenshot` | 截取网页可视区；共享标签使用原页面的可视区尺寸 |
+| `back` / `close` | 返回上一页；关闭隔离页或解除共享 |
+| `reset` | 关闭本会话的隔离页和临时站点数据，并解除本会话的共享 |
 
 多页面时显式传 `tab`。`target` 可用最近一次快照中的 `e7`、`f1e3`，也可用 `css:#submit` 或 `text:确定`。点击、悬停和滚动还支持 `point:640,400` 格式的网页像素坐标。页面变化后请重新获取快照。
 
 ## 权限与数据
 
-扩展只申请 `nativeMessaging`，通过 Edge Native Messaging 与本机 `host.mjs` 通信。MCP 和 CLI 经 Windows 命名管道调用本机服务，无需开放 HTTP 或浏览器远程调试端口。安装程序会生成 `local` 下的启动器、清单和配置示例，并在当前用户下写入以下注册表项的默认值：
+扩展使用 `nativeMessaging` 与本机 `host.mjs` 通信，用 `debugger` 权限操作用户明确共享的标签页。MCP 和 CLI 经 Windows 命名管道调用本机服务，无需开放 HTTP 或浏览器远程调试端口。安装程序会生成 `local` 下的启动器、清单和配置示例，并在当前用户下写入以下注册表项的默认值：
 
 ```text
 HKCU\Software\Microsoft\Edge\NativeMessagingHosts\local.edge_quiet.host
@@ -74,7 +87,7 @@ HKCU\Software\Microsoft\Edge\NativeMessagingHosts\local.edge_quiet.host
 - `Specified native messaging host not found`：确认已用相同 Windows 账号运行 `install.cmd`。移动目录、升级 Node 或更换安装位置后重新运行，并在 Edge 中重新加载扩展。企业策略可能限制开发人员模式或本机消息。
 - 开启失败或显示另一份实例运行中：其他 Edge 配置文件可能已开启静航，先在该面板停止。若要停用，在扩展面板断开后到 `edge://extensions/` 关闭扩展。安装器不注册系统服务、启动项或计划任务。
 - `node setup.mjs --prepare`：只生成本机文件，保留注册表不变。
-- `npm test`：在临时测试配置中运行两个无界面 Edge，使用本地测试网页。测试用消息转发替代 Edge 查找注册表和建立 Native Port 的步骤，验证真实扩展、Windows 启动器、MCP、CLI、网页交互、预览及停止。不会操控日常页面。
+- `npm test`：在临时测试配置中使用本地网页，验证隔离页与共享标签、原标签草稿与会话状态、MCP、CLI、预览和停止。测试用消息转发替代 Edge 查找注册表和建立 Native Port 的步骤，不使用日常页面。
 - `npm run test:installed`：安装后可选的真实 Native Messaging 联测。请先停止其他静航实例，并在安装目录运行。它在单独的无界面 Edge 中加载扩展，使用已注册的主机。
 
-源码入口：`extension/worker.js` 和 `extension/panel.html` 为扩展；`host.mjs` 管理本机连接；`engine.mjs` 运行无界面 Edge；`actions.mjs` 定义参数；`mcp.mjs`、`cli.mjs` 为 Agent 接口。发行包中的第三方运行依赖附带各自的许可证。
+源码入口：`extension/worker.js` 和 `extension/panel.html` 为扩展；`extension/live-page.js` 操作共享标签；`host.mjs` 管理本机连接；`engine.mjs` 管理会话和隔离页；`actions.mjs` 定义参数；`mcp.mjs`、`cli.mjs` 为 Agent 接口。发行包中的第三方运行依赖附带各自的许可证。

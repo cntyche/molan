@@ -8,12 +8,31 @@ const sockets = new Set();
 let stopping = false;
 let lastUse = Date.now();
 let changed;
+let nextRequest = 0;
+const sharedRequests = new Map();
 const engine = new Engine(() => {
   changed ??= setTimeout(() => {
     changed = undefined;
     if (!stopping) send({ type: 'sessions', sessions: engine.summary() });
   }, 80);
-});
+}, sharedCommand);
+
+function sharedCommand(name, id, args) {
+  if (stopping) return Promise.reject(new Error('后台服务已停止。'));
+  const request = ++nextRequest;
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      sharedRequests.delete(request);
+      reject(new Error('等待共享标签操作超时，请先检查 Edge 中的页面状态。'));
+    }, 25000);
+    sharedRequests.set(request, ({ result, error }) => {
+      clearTimeout(timer);
+      if (error) reject(new Error(error));
+      else resolve(result);
+    });
+    send({ type: 'shared:command', request, name, id, args });
+  });
+}
 
 function send(message) {
   let data = Buffer.from(JSON.stringify(message));
@@ -56,6 +75,8 @@ async function stop(reason) {
   stopping = true;
   clearInterval(idle);
   clearTimeout(changed);
+  for (const finish of sharedRequests.values()) finish({ error: '后台服务已停止。' });
+  sharedRequests.clear();
   if (server.listening) server.close();
   for (const socket of sockets) socket.destroy();
   await engine.stop();
@@ -75,6 +96,17 @@ const idle = setInterval(() => {
 async function control(message) {
   if (stopping) return;
   if (message.type === 'stop') return stop('');
+  if (message.type === 'shared:reply') {
+    const finish = sharedRequests.get(message.request);
+    sharedRequests.delete(message.request);
+    if (finish) finish(message);
+    else if (message.result?.id && message.result?.shared) void sharedCommand('release', message.result.id).catch(() => {});
+    return;
+  }
+  if (message.type === 'shared:closed') {
+    queueMicrotask(() => engine.unshared(message.id));
+    return;
+  }
   if (message.type === 'end') return engine.end(message.number);
   if (message.type === 'preview') {
     const { number, tab } = message;
@@ -88,7 +120,7 @@ process.stdin.on('data', chunk => {
   buffer = Buffer.concat([buffer, chunk]);
   while (buffer.length >= 4) {
     const size = buffer.readUInt32LE();
-    if (size > 4096) return void stop('扩展消息过长。');
+    if (size > 1024 * 1024) return void stop('扩展消息过长。');
     if (buffer.length < size + 4) break;
     const json = buffer.subarray(4, size + 4).toString('utf8');
     buffer = buffer.subarray(size + 4);
