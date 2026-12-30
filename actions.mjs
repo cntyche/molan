@@ -15,6 +15,7 @@ function tool(description, fields, readOnly = false) {
 }
 
 export const actions = {
+  browser_status: tool('查询静航扩展及本机主机版本、共享状态和失败原因。不接入或读取网页。', {}, true),
   browser_tabs: tool('查看本会话的隔离页和已经接入的共享标签。', {}, true),
   browser_attach: tool('接入用户刚在静航面板共享的现有 Edge 标签，直接沿用该页的登录和操作状态。无需传网址。', {}),
   browser_open: tool('省略 tab 时在独立无界面 Edge 新建页面。指定共享 tab 时仅允许在原网站内导航，且会改变原页面。', { url, tab }),

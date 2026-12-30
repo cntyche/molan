@@ -26,6 +26,8 @@ Windows 上的 Edge 扩展。Agent 可以在独立的无界面 Edge 里工作，
 2. 对 Agent 说：**“请用 edge_quiet 接入我刚共享的标签页，接着当前页面操作。”** Agent 调用 `browser_attach` 接入时，Edge 会显示调试提示。之后用返回的 `tab` 对同一个页面执行操作，继续使用登录态、未提交的表单和页内状态。
 3. 在面板点 **结束**、在 Edge 调试提示中停止调试，或让 Agent 调用 `browser_close`，都能结束共享并保留原标签页。接入前可以在面板点 **撤回共享**。
 
+若面板停留在准备或接入阶段，Agent 可调用 `browser_status`；本机也可运行 `node cli.mjs status` 查看扩展和主机版本、共享状态及失败原因。若显示 `extension_reload_required`，在 `edge://extensions/` 重新加载静航，再开启后台；若 OpenCode 中缺少 `browser_attach`，在 `/mcps` 重新连接 `edge_quiet`。
+
 共享操作会反映在原页面上。在已授权网站内可以继续导航；离开原网站、关闭标签或停止后台时会解除共享。通过页面打开的新标签需要单独授权。共享模式的快照和元素操作目前针对主文档；可视区域内的画布等内容也可用截图坐标操作。
 
 ## 使用和控制
@@ -56,6 +58,7 @@ node cli.mjs --session docs reset
 
 | 名称（省略 `browser_`） | 用途和主要参数 |
 | --- | --- |
+| `status` | 查看扩展与本机主机版本、共享状态和失败原因 |
 | `tabs` | 查看当前会话内的页面编号、网址和共享状态 |
 | `attach` | 接入刚在静航面板共享的现有标签页 |
 | `open` | 打开 `url`，提供 `tab` 则使用已有页面；共享标签只允许同源导航 |

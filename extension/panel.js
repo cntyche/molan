@@ -58,13 +58,17 @@ function renderTasks(sessions) {
 
 function renderShare(error = state.shareError) {
   const pending = state.pendingShare;
+  const preparing = preparingShare || (state.preparingShare && !error);
+  const available = state.sharingAvailable === true;
   $('sharing').hidden = state.mode !== 'on';
   $('share').hidden = !!pending;
-  $('share').disabled = preparingShare;
+  $('share').disabled = preparing || !available;
   $('cancel-share').hidden = !pending;
-  $('share-note').textContent = preparingShare ? '正在准备共享…' : pending
+  $('share-note').textContent = preparing ? '正在准备共享…' : pending
     ? `${pending.host} · ${pending.connecting ? '正在接入，Edge 可能显示调试提示。' : '已准备共享。请让 Agent 调用 browser_attach。'}`
-    : '共享后，Agent 可以接着操作原网页。接入时 Edge 会显示调试提示。';
+    : state.sessions?.some(session => session.tabs.some(tab => tab.shared)) ? '有标签页已接入，可在下方会话查看。'
+      : '共享后，Agent 可以接着操作原网页。接入时 Edge 会显示调试提示。';
+  if (!available && state.mode === 'on') error ||= 'Edge 正在运行旧版静航或缺少调试权限。请在 edge://extensions/ 重新加载静航，再开启后台。';
   $('share-error').textContent = error || '';
   $('share-error').hidden = !error;
 }
@@ -113,13 +117,18 @@ $('toggle').onclick = () => port.postMessage({ type: state.mode === 'on' ? 'stop
 $('share').onclick = async () => {
   preparingShare = true;
   renderShare('');
+  let error;
   try {
-    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    const [tab] = await within(chrome.tabs.query({ active: true, currentWindow: true }), 3000, 'Edge 未及时返回当前标签页，请重新打开静航面板。');
     if (!tab?.id) throw new Error('找不到当前标签页，请切到要共享的网页后重试。');
-    port.postMessage({ type: 'share', tabId: tab.id });
-  } catch (error) {
+    const response = await within(chrome.runtime.sendMessage({ type: 'share', tabId: tab.id }), 8500,
+      '静航扩展未确认共享。请在 edge://extensions/ 重新加载静航后再试。');
+    if (!response?.ok) throw new Error(response?.error ?? '静航尚未更新，无法确认共享状态。');
+  } catch (err) {
+    error = err.message;
+  } finally {
     preparingShare = false;
-    renderShare(error.message);
+    renderShare(error);
   }
 };
 $('cancel-share').onclick = () => port.postMessage({ type: 'cancel-share' });
@@ -136,3 +145,4 @@ $('copy').onclick = async () => {
     message('请按 Ctrl+C 复制已选中的配置。');
   }
 };
+import { within } from './timeout.js';

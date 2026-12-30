@@ -104,11 +104,12 @@ test('Edge extension and MCP/CLI operate isolated pages and explicitly shared ta
     assert.ok(!answer.isError, answer.content[0].text);
     return answer.content[0].text;
   };
-  assert.equal((await mcp.listTools()).tools.length, 15);
+  assert.equal((await mcp.listTools()).tools.length, 16);
   if (!installed) assert.equal((await raw('tabs')).isError, true);
   await panel.locator('#toggle').click();
   await panel.locator('#setup:visible, #message:visible').first().waitFor();
   assert.equal(await panel.locator('#status').textContent(), '已连接', await panel.locator('#message').innerText());
+  assert.equal(JSON.parse(await call('status')).phase, 'idle');
   assert.equal(await panel.locator('#client option').count(), 4);
   assert.equal(JSON.parse(await panel.locator('#config').inputValue()).mcpServers.edge_quiet.args[0], join(root, 'mcp.mjs'));
   assert.equal((await raw('open', { url: 'file:///example' })).isError, true);
@@ -186,6 +187,7 @@ test('Edge extension and MCP/CLI operate isolated pages and explicitly shared ta
     await panel.getByText(/已准备共享/).waitFor();
     assert.match(await evaluate("document.querySelector('#share-note').textContent"), /已准备共享/);
     assert.equal(await worker.evaluate(() => self.attachCount), 0);
+    assert.equal(JSON.parse(await call('status')).phase, 'ready');
   });
   await panel.reload();
   await panel.getByText(/已准备共享/).waitFor();
@@ -194,6 +196,7 @@ test('Edge extension and MCP/CLI operate isolated pages and explicitly shared ta
   await unrelated.goto(url + 'unrelated');
   await unrelated.bringToFront();
   const shared = JSON.parse(await call('attach'));
+  assert.equal(JSON.parse(await call('status')).phase, 'attached');
   assert.equal(await worker.evaluate(() => self.attachCount), 1);
   const tab = shared.tab;
   assert.equal(shared.url, url);
@@ -227,7 +230,18 @@ test('Edge extension and MCP/CLI operate isolated pages and explicitly shared ta
   await existing.goto(url.replace('127.0.0.1', 'localhost'));
   assert.equal((await raw('attach')).isError, true);
   await panel.getByText(/离开授权的网站/).waitFor();
+  assert.equal(JSON.parse(await call('status')).phase, 'error');
   await existing.goto(url);
+  await worker.evaluate(() => {
+    self.originalTargets = chrome.debugger.getTargets;
+    chrome.debugger.getTargets = () => new Promise(() => {});
+  });
+  await existing.bringToFront();
+  await panel.locator('#share').evaluate(button => button.click());
+  await panel.getByText(/Edge 未及时返回网页信息/).waitFor();
+  assert.equal(await panel.locator('#share').isEnabled(), true);
+  assert.equal(JSON.parse(await call('status')).phase, 'error');
+  await worker.evaluate(() => { chrome.debugger.getTargets = self.originalTargets; });
   await offerExistingTab();
   const navigation = JSON.parse(await call('attach'));
   await call('open', { tab: navigation.tab, url: url + 'shared-second' });

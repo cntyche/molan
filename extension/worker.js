@@ -1,7 +1,9 @@
 import { LivePage } from './live-page.js';
+import { within } from './timeout.js';
 
 const panels = new Set();
 const shared = new Map();
+const attaching = new Set();
 let native = null;
 let state = { mode: 'off' };
 let pendingShare;
@@ -17,14 +19,25 @@ function update(next) {
   state = next;
   const on = state.mode === 'on';
   void chrome.action.setBadgeText({ text: on ? String(state.sessions.length || 'ON') : '' });
-  void chrome.action.setBadgeBackgroundColor({ color: '#147263' });
+  void chrome.action.setBadgeBackgroundColor({ color: '#2446b6' });
   publish({ type: 'state', ...state });
 }
 
 function showOffer(shareError) {
   if (state.mode !== 'on') return;
   const offer = pendingShare && { host: new URL(pendingShare.origin).host, connecting: pendingShare.connecting };
-  update({ ...state, pendingShare: offer, shareError });
+  update({ ...state, preparingShare: offering, pendingShare: offer, shareError });
+  reportShareStatus();
+}
+
+function reportShareStatus() {
+  if (state.mode !== 'on') return;
+  const attached = [...shared.values()].filter(page => page.claimed).length;
+  const pending = state.pendingShare;
+  const phase = !chrome.debugger ? 'permission_required' : pending ? (pending.connecting ? 'connecting' : 'ready') :
+    offering ? 'preparing' : state.shareError ? 'error' : attached ? 'attached' : 'idle';
+  native?.postMessage({ type: 'shared:status', extensionVersion: chrome.runtime.getManifest().version,
+    phase, site: pending?.host, attached, message: state.shareError });
 }
 
 function clearOffer(page, error) {
@@ -38,7 +51,10 @@ async function release(page, detach = true) {
   shared.delete(page.debuggee.tabId);
   page.closed = true;
   clearOffer(page, '标签页的调试连接已断开，请重新共享。');
-  if (page.claimed) native?.postMessage({ type: 'shared:closed', id: page.id });
+  if (page.claimed) {
+    native?.postMessage({ type: 'shared:closed', id: page.id });
+    reportShareStatus();
+  }
   if (detach) await chrome.debugger.detach(page.debuggee).catch(() => {});
 }
 
@@ -48,7 +64,8 @@ function releaseAll() {
 }
 
 async function tabOrigin(tabId) {
-  const target = (await chrome.debugger.getTargets()).find(target => target.tabId === tabId);
+  const targets = await within(chrome.debugger.getTargets(), 3000, 'Edge 未及时返回网页信息，请关闭面板后重试。');
+  const target = targets.find(target => target.tabId === tabId);
   const url = URL.parse(target?.url);
   return url && ['http:', 'https:'].includes(url.protocol) ? url.origin : null;
 }
@@ -56,17 +73,31 @@ async function tabOrigin(tabId) {
 async function offer(port, tabId) {
   if (offering || pendingShare) throw new Error('请先接入或撤回正在等待共享的标签页。');
   offering = true;
+  showOffer();
   try {
-    const tab = await chrome.tabs.get(tabId);
+    const tab = await within(chrome.tabs.get(tabId), 2500, 'Edge 未及时返回选中的标签页。');
     if (!tab?.id || tab.incognito) throw new Error('请在普通 Edge 窗口的网页标签上开启共享。');
     if (shared.has(tab.id)) throw new Error('这个标签页已经在共享。');
     const origin = await tabOrigin(tab.id);
     if (!origin) throw new Error('只能共享当前打开的 HTTP 或 HTTPS 网页。');
     if (native !== port || state.mode !== 'on') return;
     pendingShare = new LivePage(tab.id, origin, crypto.randomUUID());
-    showOffer();
   } finally {
     offering = false;
+  }
+}
+
+async function attach(page) {
+  const { tabId } = page.debuggee;
+  if (attaching.has(tabId)) throw new Error('Edge 仍在处理此前的接入，请重新打开静航面板后再试。');
+  const connection = chrome.debugger.attach(page.debuggee, '1.3');
+  attaching.add(tabId);
+  try {
+    await within(connection, 4000, 'Edge 调试连接未响应，请检查该标签的调试提示或已打开的开发者工具。');
+    attaching.delete(tabId);
+  } catch (error) {
+    void connection.then(() => chrome.debugger.detach(page.debuggee)).catch(() => {}).finally(() => attaching.delete(tabId));
+    throw error;
   }
 }
 
@@ -82,18 +113,18 @@ async function claim(port, page) {
   try {
     if (await tabOrigin(tabId) !== page.origin) throw new Error('该标签页已关闭或离开授权的网站，请重新共享。');
     checkOffer();
-    await chrome.debugger.attach(page.debuggee, '1.3');
+    await attach(page);
     shared.set(tabId, page);
     checkOffer();
-    await page.send('Page.enable');
-    const details = await page.describe();
+    const details = await within(page.send('Page.enable').then(() => page.describe()), 4500,
+      'Edge 已建立调试连接，但原网页未响应。请确认该页能正常打开后重新共享。');
     checkOffer();
     page.claimed = true;
     clearOffer(page);
     return { ...details, id: page.id };
   } catch (error) {
     clearOffer(page, `无法接入共享标签页：${error.message}`);
-    await release(page);
+    void release(page);
     throw error;
   }
 }
@@ -121,14 +152,14 @@ async function sharedCommand(port, { request, id, name, args }) {
   }
 }
 
-chrome.debugger.onEvent.addListener(({ tabId }, method, params) => {
+chrome.debugger?.onEvent.addListener(({ tabId }, method, params) => {
   const page = shared.get(tabId);
   if (page && method === 'Page.frameNavigated' && !params.frame.parentId) {
     page.refs.clear();
     if (URL.parse(params.frame.url)?.origin !== page.origin) void release(page);
   }
 });
-chrome.debugger.onDetach.addListener(({ tabId }) => {
+chrome.debugger?.onDetach.addListener(({ tabId }) => {
   const page = shared.get(tabId);
   if (page) void release(page, false);
 });
@@ -144,7 +175,11 @@ function start() {
   port.onMessage.addListener(msg => {
     if (native !== port) return;
     switch (msg.type) {
-      case 'ready': update({ mode: 'on', sessions: msg.sessions, configs: msg.configs }); break;
+      case 'ready':
+        update({ mode: 'on', sessions: msg.sessions, configs: msg.configs,
+          sharingAvailable: msg.sharedProtocol === 1 && !!chrome.debugger });
+        reportShareStatus();
+        break;
       case 'sessions':
         if (state.mode === 'on') update({ ...state, sessions: msg.sessions });
         break;
@@ -176,11 +211,6 @@ chrome.runtime.onConnect.addListener(panel => {
   panel.onMessage.addListener(msg => {
     if (msg.type === 'start') return start();
     if (!native || state.mode !== 'on') return;
-    if (msg.type === 'share') {
-      const port = native;
-      void offer(port, msg.tabId).catch(error => { if (native === port) showOffer(error.message); });
-      return;
-    }
     if (msg.type === 'cancel-share') {
       const page = pendingShare;
       if (page) {
@@ -195,4 +225,21 @@ chrome.runtime.onConnect.addListener(panel => {
     }
     if (['preview', 'stop', 'end'].includes(msg.type)) native.postMessage(msg);
   });
+});
+
+chrome.runtime.onMessage.addListener((msg, sender, reply) => {
+  if (msg.type !== 'share' || sender.url !== chrome.runtime.getURL('panel.html')) return;
+  if (!native || !state.sharingAvailable || state.mode !== 'on') {
+    reply({ error: '静航当前不能共享标签页，请重新加载扩展并开启后台。' });
+    return;
+  }
+  const port = native;
+  void offer(port, msg.tabId).then(() => {
+    if (native === port) showOffer();
+    reply({ ok: native === port && state.mode === 'on' });
+  }, error => {
+    if (native === port) showOffer(error.message);
+    reply({ error: error.message });
+  });
+  return true;
 });

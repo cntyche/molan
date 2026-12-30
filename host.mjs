@@ -1,5 +1,6 @@
 import net from 'node:net';
-import { configs, origin, pipe } from './common.mjs';
+import { configs, origin, pipe, version } from './common.mjs';
+import { validate } from './actions.mjs';
 import { Engine } from './engine.mjs';
 
 // Edge launches this process for one Native Messaging port. No listener survives that port.
@@ -10,6 +11,8 @@ let lastUse = Date.now();
 let changed;
 let nextRequest = 0;
 const sharedRequests = new Map();
+const reloadMessage = 'Edge 尚未加载支持新版共享的静航扩展。请在 edge://extensions/ 重新加载静航，然后开启后台。';
+let shareStatus = { phase: 'extension_reload_required', message: reloadMessage };
 const engine = new Engine(() => {
   changed ??= setTimeout(() => {
     changed = undefined;
@@ -19,12 +22,16 @@ const engine = new Engine(() => {
 
 function sharedCommand(name, id, args) {
   if (stopping) return Promise.reject(new Error('后台服务已停止。'));
+  if (name === 'claim' && !shareStatus.extensionVersion) return Promise.reject(new Error(reloadMessage));
+  if (name === 'claim' && shareStatus.phase === 'permission_required') {
+    return Promise.reject(new Error('Edge 尚未授予静航调试权限，请在 edge://extensions/ 重新加载扩展并按提示确认。'));
+  }
   const request = ++nextRequest;
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => {
       sharedRequests.delete(request);
       reject(new Error('等待共享标签操作超时，请先检查 Edge 中的页面状态。'));
-    }, 25000);
+    }, name === 'claim' ? 14000 : 25000);
     sharedRequests.set(request, ({ result, error }) => {
       clearTimeout(timer);
       if (error) reject(new Error(error));
@@ -60,7 +67,13 @@ const server = net.createServer(socket => {
         throw new Error('无效的会话或操作');
       }
       lastUse = Date.now();
-      const result = await engine.call(session, name, args);
+      let result;
+      if (name === 'browser_status') {
+        validate(name, args);
+        result = { hostVersion: version, ...shareStatus };
+      } else {
+        result = await engine.call(session, name, args);
+      }
       socket.end(JSON.stringify({ result }));
     } catch (err) {
       socket.end(JSON.stringify({ error: String(err.message).slice(0, 1400) }));
@@ -96,6 +109,11 @@ const idle = setInterval(() => {
 async function control(message) {
   if (stopping) return;
   if (message.type === 'stop') return stop('');
+  if (message.type === 'shared:status') {
+    const { extensionVersion, phase, site, attached, message: error } = message;
+    shareStatus = { extensionVersion, phase, site, attached, message: error };
+    return;
+  }
   if (message.type === 'shared:reply') {
     const finish = sharedRequests.get(message.request);
     sharedRequests.delete(message.request);
@@ -133,4 +151,4 @@ process.stdin.on('end', () => void stop(''));
 process.stdin.on('error', () => void stop(''));
 process.stdout.on('error', () => void stop(''));
 server.on('error', err => void stop(err.code === 'EADDRINUSE' ? '另一份 Edge 扩展正在运行，请先停止它。' : err.message));
-server.listen(pipe, () => send({ type: 'ready', configs: configs(), sessions: [] }));
+server.listen(pipe, () => send({ type: 'ready', configs: configs(), sessions: [], sharedProtocol: 1 }));
