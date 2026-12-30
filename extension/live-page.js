@@ -100,7 +100,7 @@ export class LivePage {
   async document() {
     const { frameTree: { frame } } = await this.send('Page.getFrameTree');
     if (new URL(frame.url).origin !== this.origin) throw new Error('已离开授权的网站，请重新共享。');
-    const { executionContextId } = await this.send('Page.createIsolatedWorld', { frameId: frame.id, worldName: 'edge-quiet' });
+    const { executionContextId } = await this.send('Page.createIsolatedWorld', { frameId: frame.id, worldName: 'Molan' });
     if (this.context !== executionContextId) this.refs.clear();
     this.context = executionContextId;
     return { frameId: frame.id, loaderId: frame.loaderId, executionContextId };

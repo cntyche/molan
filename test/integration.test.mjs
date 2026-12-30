@@ -15,7 +15,7 @@ import { origin, root } from '../common.mjs';
 import { bridge } from './bridge.mjs';
 
 const installed = process.argv.includes('--installed');
-const env = { EDGE_QUIET_TEST_ID: '.' + randomUUID() };
+const env = { MOLAN_TEST_ID: '.' + randomUUID() };
 const exec = promisify(execFile);
 async function cli(...args) {
   const { stdout } = await exec(process.execPath, [join(root, 'cli.mjs'), ...args], {
@@ -62,10 +62,10 @@ async function extensionIsDebugging(worker, url) {
 }
 
 test('Edge extension and MCP/CLI operate isolated pages and explicitly shared tabs', { timeout: 90000 }, async t => {
-  const cookieName = 'quiet-test-session';
+  const cookieName = 'molan-test-session';
   const site = createServer((req, res) => {
     res.setHeader('content-type', 'text/html; charset=utf-8');
-    res.end(`<!doctype html><title>Quiet 测试</title>
+    res.end(`<!doctype html><title>Molan 测试</title>
       ${req.headers.cookie?.includes(cookieName + '=yes') ? '<p>原标签已登录</p>' : ''}
       <label>城市<input id="city"></label>
       <select aria-label="出行" id="mode"><option value="bike">骑行</option><option value="walk">步行</option></select>
@@ -80,7 +80,7 @@ test('Edge extension and MCP/CLI operate isolated pages and explicitly shared ta
   t.after(() => site.close());
   const url = `http://127.0.0.1:${site.address().port}/`;
   const dir = join(root, 'extension');
-  const profile = await mkdtemp(join(tmpdir(), 'opencode', 'edge-quiet-ui-test-'));
+  const profile = await mkdtemp(join(tmpdir(), 'opencode', 'Molan-'));
   const edge = await chromium.launchPersistentContext(profile, {
     channel: 'msedge', headless: true, chromiumSandbox: true, viewport: { width: 384, height: 590 },
     env: { ...process.env, ...env },
@@ -92,10 +92,11 @@ test('Edge extension and MCP/CLI operate isolated pages and explicitly shared ta
   await panel.goto(origin + 'panel.html');
   const worker = edge.serviceWorkers().find(w => w.url() === origin + 'worker.js') ?? await edge.waitForEvent('serviceworker');
   if (!installed) t.after(await bridge(worker, env));
-  const mcp = new Client({ name: 'quiet-test', version: '1.0.0' });
+  const mcp = new Client({ name: 'molan-test', version: '1.0.0' });
   const transport = new StdioClientTransport({ command: process.execPath, args: [join(root, 'mcp.mjs')], env });
   await mcp.connect(transport);
   t.after(() => mcp.close());
+  assert.equal(mcp.getServerVersion().name, 'Molan');
   const raw = (name, args = {}, id = 'demo') => mcp.callTool({
     name: 'browser_' + name, arguments: args, _meta: { 'ai.opencode/sessionID': id }
   });
@@ -111,7 +112,9 @@ test('Edge extension and MCP/CLI operate isolated pages and explicitly shared ta
   assert.equal(await panel.locator('#status').textContent(), '已连接', await panel.locator('#message').innerText());
   assert.equal(JSON.parse(await call('status')).phase, 'idle');
   assert.equal(await panel.locator('#client option').count(), 4);
-  assert.equal(JSON.parse(await panel.locator('#config').inputValue()).mcpServers.edge_quiet.args[0], join(root, 'mcp.mjs'));
+  assert.deepEqual(JSON.parse(await panel.locator('#config').inputValue()).mcpServers, {
+    Molan: { command: process.execPath, args: [join(root, 'mcp.mjs')] }
+  });
   assert.equal((await raw('open', { url: 'file:///example' })).isError, true);
   assert.equal(JSON.parse(await call('open', { url })).tab, 1);
   const tree = await call('snapshot');

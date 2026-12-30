@@ -174,7 +174,7 @@ chrome.tabs.onRemoved.addListener(tabId => {
 function start() {
   if (native) return;
   update({ mode: 'starting' });
-  const port = chrome.runtime.connectNative('local.edge_quiet.host');
+  const port = chrome.runtime.connectNative('local.molan.host');
   native = port;
   port.onMessage.addListener(msg => {
     if (native !== port) return;

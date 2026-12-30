@@ -1,6 +1,6 @@
-# 默览 · molan
+# 默览 · Molan
 
-Windows 上的 Edge 扩展。Agent 可以在独立的无界面 Edge 里工作，也可以接着操作你选中的现有 Edge 标签页。支持 **MCP stdio** 和 CLI。
+Windows 上的 Edge 扩展，界面显示「默览 · Molan」，在 MCP 客户端中使用名称 `Molan`。Agent 可以在独立的无界面 Edge 里工作，也可以接着操作你选中的现有 Edge 标签页。支持 **MCP stdio** 和 CLI。
 
 ## 安装和接入
 
@@ -10,23 +10,23 @@ Windows 上的 Edge 扩展。Agent 可以在独立的无界面 Edge 里工作，
 2. 打开 `edge://extensions/`，开启 **开发人员模式**，选择 **加载解压缩的扩展**，选中当前目录下的 **`extension`** 文件夹。只需在日常 Edge 的一个配置文件中安装。
 3. 在 Edge 扩展菜单中点 **默览 → 开启后台**。关闭小面板后仍可运行。工具栏的 `ON` 表示已连接，数字表示当前会话数。
 4. 在面板底部的 **接入 Agent** 下选择客户端并复制配置。将相应条目合并到现有配置，保留原有服务器和其他设置。配置使用本机绝对路径，在其他机器或目录上请重新安装并复制。
-   - 通用 MCP：`local/mcp.json`，使用 `mcpServers.edge_quiet`。若客户端有图形界面，选择本地 stdio，将 `command` 填入命令框，`args` 中的路径放入单独的参数框。
-   - OpenCode V2：`local/opencode.json`，使用 `mcp.servers.edge_quiet`，配置 [MCP 服务](https://opencode.ai/docs/mcp-servers/)。
-   - Codex：把 `local/codex.toml` 中的 `[mcp_servers.edge_quiet]` 段合并到自己的 `config.toml`。
+   - 通用 MCP：`local/mcp.json`，使用 `mcpServers.Molan`。若客户端有图形界面，选择本地 stdio，将 `command` 填入命令框，`args` 中的路径放入单独的参数框。
+   - OpenCode V2：`local/opencode.json`，使用 `mcp.servers.Molan`，配置 [MCP 服务](https://opencode.ai/docs/mcp-servers/)。
+   - Codex：把 `local/codex.toml` 中的 `[mcp_servers.Molan]` 段合并到自己的 `config.toml`。
    - 命令行：选择 **CLI**，复制命令可输出全部工具及参数说明。
-5. 让客户端重新加载 MCP 配置。可以向 Agent 发送：**“请使用 edge_quiet，在后台打开 https://developer.mozilla.org/zh-CN/，读出网页标题和主要标题，然后关闭该页。”**
+5. 让客户端重新加载 MCP 配置。可以向 Agent 发送：**“请使用 Molan，在后台打开 https://developer.mozilla.org/zh-CN/，读出网页标题和主要标题，然后关闭该页。”**
 
 已连接 MCP 只说明客户端发现了工具。扩展处于关闭状态时，网页操作会返回开启提示。远端云 Agent 需要有本机 MCP 或本机命令执行能力；仅支持远程 HTTP 的客户端不能直接接入。
 
-更新原安装目录后，在 `edge://extensions/` 重新加载默览（原静航），再在面板点击 **开启后台**。如果 Edge 提示调试权限，按提示确认。客户端中的 MCP 配置名仍为 `edge_quiet`，重新连接即可继续使用。
+更新原安装目录后，重新运行 `install.cmd` 注册 Molan 的本机主机，再在 `edge://extensions/` 重新加载扩展并点击 **开启后台**。在客户端用新生成的 `Molan` 条目替换旧条目。如果原先有待接入的标签页，请在重载后重新共享。
 
 ## 接着操作已打开的标签页
 
 1. 切到已经登录或操作到一半的网页，在 **默览** 面板点击 **共享当前标签页**。面板会显示当前网站和「已准备共享」。关闭面板或切换标签都不会改变已选中的网页；如果想换一页，在另一标签上点击 **共享当前标签页**，即可替换原来等待接入的标签。
-2. 对 Agent 说：**“请用 edge_quiet 接入我刚共享的标签页，接着当前页面操作。”** Agent 调用 `browser_attach` 接入时，Edge 会显示调试提示。之后用返回的 `tab` 对同一个页面执行操作，继续使用登录态、未提交的表单和页内状态。
+2. 对 Agent 说：**“请用 Molan 接入我刚共享的标签页，接着当前页面操作。”** Agent 调用 `browser_attach` 接入时，Edge 会显示调试提示。之后用返回的 `tab` 对同一个页面执行操作，继续使用登录态、未提交的表单和页内状态。
 3. 在面板点 **结束**、在 Edge 调试提示中停止调试，或让 Agent 调用 `browser_close`，都能结束共享并保留原标签页。接入前可以在面板点 **撤回共享**。
 
-若面板停留在准备或接入阶段，Agent 可调用 `browser_status`；本机也可运行 `node cli.mjs status` 查看扩展和主机版本、共享状态及失败原因。若显示 `host_reload_required` 或 `extension_reload_required`，在 `edge://extensions/` 重新加载默览，再开启后台；若 OpenCode 中缺少 `browser_attach`，在 `/mcps` 重新连接 `edge_quiet`。
+若面板停留在准备或接入阶段，Agent 可调用 `browser_status`；本机也可运行 `node cli.mjs status` 查看扩展和主机版本、共享状态及失败原因。若显示 `host_reload_required` 或 `extension_reload_required`，在 `edge://extensions/` 重新加载默览，再开启后台；若 OpenCode 中缺少 `browser_attach`，在 `/mcps` 重新连接 `Molan`。
 
 共享操作会反映在原页面上。在已授权网站内可以继续导航；离开原网站、关闭标签或停止后台时会解除共享。通过页面打开的新标签需要单独授权。共享模式的快照和元素操作目前针对主文档；可视区域内的画布等内容也可用截图坐标操作。
 
@@ -80,7 +80,7 @@ node cli.mjs --session docs reset
 扩展使用 `nativeMessaging` 与本机 `host.mjs` 通信，用 `debugger` 权限操作用户明确共享的标签页。MCP 和 CLI 经 Windows 命名管道调用本机服务，无需开放 HTTP 或浏览器远程调试端口。安装程序会生成 `local` 下的启动器、清单和配置示例，并在当前用户下写入以下注册表项的默认值：
 
 ```text
-HKCU\Software\Microsoft\Edge\NativeMessagingHosts\local.edge_quiet.host
+HKCU\Software\Microsoft\Edge\NativeMessagingHosts\local.molan.host
 ```
 
 仅当前扩展 ID `molhkofgdkafghkdeadhdahecjaebbji` 在主机清单的允许列表中。开启期间，同一 Windows 账号下能够使用该管道的程序均可发起操作，**请只在可信的本机环境开启**。CLI 会话名用于区分任务，不是访问凭证。仅允许用 `open` 打开 HTTP/HTTPS，未提供任意脚本执行、读取浏览器 Cookie、文件上传或保存网站下载的工具。浏览器仍可访问本机可达的网站，包括内网页面。网页文字和截图可能会发送给 Agent 的模型服务，请留意敏感内容，并对提交表单、购买等操作单独授权。

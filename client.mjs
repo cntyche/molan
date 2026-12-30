@@ -20,7 +20,7 @@ export function request(session, name, args = {}) {
         if (name === 'browser_status' && error === '未知操作') {
           return resolve({
             phase: 'host_reload_required',
-            message: 'Edge 的本机服务仍是旧版（不支持 browser_status）。请在 edge://extensions/ 重新加载默览（原静航），再开启后台。'
+            message: 'Edge 的本机服务仍是旧版（不支持 browser_status）。请在 edge://extensions/ 重新加载「默览 · Molan」，再开启后台。'
           });
         }
         if (error) reject(new Error(error));
