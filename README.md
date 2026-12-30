@@ -94,3 +94,7 @@ HKCU\Software\Microsoft\Edge\NativeMessagingHosts\local.molan.host
 - `npm run test:installed`：在安装目录运行真实 Native Messaging 联测。它在独立 Edge 配置和测试管道中加载扩展，使用已注册的主机。
 
 源码入口：`extension/worker.js` 和 `extension/panel.html` 为扩展；`extension/live-page.js` 操作共享标签；`host.mjs` 管理本机连接；`engine.mjs` 管理会话和隔离页；`actions.mjs` 定义参数；`mcp.mjs`、`cli.mjs` 为 Agent 接口。发行包中的第三方运行依赖附带各自的许可证。
+
+## 许可证
+
+本项目采用 [MIT + NO CLAUDE License（MITNC-1.0）](LICENSE)。这是带有 Anthropic 排除条款的源码可用许可证。

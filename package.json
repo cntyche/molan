@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "description": "默览 · 使用隔离后台页或接入用户授权的 Edge 标签",
+  "license": "SEE LICENSE IN LICENSE",
   "engines": { "node": ">=22.12" },
   "scripts": {
     "test": "node --test --test-concurrency=1 test/integration.test.mjs",
