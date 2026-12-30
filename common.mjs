@@ -9,7 +9,7 @@ export const origin = 'chrome-extension://molhkofgdkafghkdeadhdahecjaebbji/';
 // Separate Windows installations/users without exposing a localhost TCP server.
 const account = Buffer.from(userInfo().homedir.toLowerCase()).toString('base64url');
 export const pipe = `\\\\.\\pipe\\molan.v1.${account}${process.env.MOLAN_TEST_ID ?? ''}`;
-export const version = '1.1.4';
+export const version = '1.1.5';
 
 export function configs() {
   const command = process.execPath;
